@@ -206,6 +206,10 @@
   .item .achou { font-size: 13px; margin-top: 3px; }
   .item .achou mark { background: var(--destaque); color: inherit; border-radius: 3px; padding: 0 2px; }
   .item .seta { margin-left: auto; color: var(--suave); }
+  .seg-modo { display: flex; background: var(--cartao-2); border: 1px solid var(--linha); border-radius: 12px; padding: 3px; margin: 0 0 10px; }
+  .seg-modo button { flex: 1; border: 0; background: none; padding: 8px 0; border-radius: 9px; font-weight: 700; font-size: 14px; color: var(--suave); cursor: pointer; }
+  .seg-modo button[aria-selected="true"] { background: var(--cartao); color: var(--verde); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .item .outras-areas { color: var(--verde); font-weight: 600; margin-top: 2px; }
   .vazio { color: var(--suave); padding: 16px 4px; }
 
   .area { border: 1px solid var(--linha); border-radius: 14px; background: var(--cartao); overflow: hidden; }
@@ -229,6 +233,7 @@
   .info .largo { grid-column: 1 / -1; }
   .info dt { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--suave); font-weight: 700; }
   .info dd { margin: 2px 0 0; font-weight: 700; font-size: 15px; }
+  .info dd .outras { font-weight: 500; color: var(--suave); font-size: 13.5px; }
 
   .bloco { background: var(--cartao); border: 1px solid var(--linha); border-radius: 14px; overflow: hidden; margin-bottom: 14px; }
   .bloco h3 { margin: 0; padding: 12px 14px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--suave); border-bottom: 1px solid var(--linha); }
@@ -266,11 +271,107 @@
     color: #fff; font-weight: 700; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; }
   .mapa-gps .vb.on { background: #1b75bc; }
   .mapa-gps .vb.so-ic { padding: 0; }
-  #mapaGpsCaixa { flex: 1; background: #e9edf2; }
+  #mapaGpsCaixa { flex: 1; background: #e9edf2; min-height: 0; }
+  #mapaGpsCaixa.medindo { cursor: crosshair; }
+  .mapa-gps .barra .nome small { display: block; font-weight: 500; font-size: 12px; opacity: .8; }
+  .mapa-gps .fer { position: absolute; right: 10px; top: calc(env(safe-area-inset-top) + 70px); display: grid; gap: 8px; z-index: 600; }
+  .mapa-gps .fer button { width: 46px; height: 46px; border-radius: 12px; border: 0; background: #fff; color: #1b2a3a; display: grid; place-items: center;
+    box-shadow: 0 2px 8px rgba(0,0,0,.25); cursor: pointer; padding: 0; }
+  .mapa-gps .fer button svg { width: 24px; height: 24px; }
+  .mapa-gps .fer #ferSv svg { fill: #f2b600; stroke: #6b4b00; stroke-width: 1.2; }
+  .mapa-gps .fer button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .mapa-gps .fer button.on { background: #6db100; color: #fff; }
+  .mapa-gps .fer #ferSv.on svg { fill: #fff; stroke: #fff; }
+  [hidden] { display: none !important; }
+  .mapa-gps .via-faixa { position: absolute; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top) + 70px); z-index: 600;
+    background: #fff; color: #1b2a3a; border-radius: 999px; padding: 6px 6px 6px 14px; display: flex; align-items: center; gap: 10px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.25); font-weight: 700; font-size: 14px; max-width: calc(100% - 140px); }
+  .mapa-gps .via-faixa span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mapa-gps .via-faixa button { border: 0; background: #eef2f5; border-radius: 999px; padding: 6px 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+  .mapa-gps .regua-info { position: absolute; left: 10px; right: 10px; bottom: 28px; z-index: 650; max-width: 520px; margin: 0 auto;
+    background: #fff; color: #1b2a3a; border-radius: 14px; padding: 10px 10px 10px 14px; display: flex; align-items: center; gap: 8px;
+    box-shadow: 0 4px 14px rgba(0,0,0,.3); }
+  .mapa-gps .regua-info div { flex: 1; min-width: 0; }
+  .mapa-gps .regua-info small { display: block; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #687584; }
+  .mapa-gps .regua-info b { display: block; font-size: 22px; line-height: 1.1; }
+  .mapa-gps .regua-info span { display: block; font-size: 12px; color: #687584; }
+  .mapa-gps .regua-info button { border: 0; background: #eef2f5; border-radius: 10px; padding: 9px 10px; font-weight: 700; cursor: pointer; white-space: nowrap; color: #1b2a3a; }
+  .mapa-gps .regua-info button:disabled { opacity: .45; cursor: default; }
+  .leaflet-tooltip.regua-rotulo { background: #1b2a3a; color: #fff; border: 0; font-weight: 700; font-size: 12px; padding: 2px 6px; box-shadow: none; }
+  .leaflet-tooltip.regua-rotulo::before { border-top-color: #1b2a3a; }
+  .mapa-gps .dica-mapa { position: absolute; left: 56px; right: 66px; top: calc(env(safe-area-inset-top) + 120px); z-index: 600; background: rgba(0,0,0,.75); color: #fff; padding: 8px 12px; border-radius: 10px; font-size: 13px; }
+  .mapa-gps .sv-painel { flex: 0 0 44%; display: flex; flex-direction: column; background: #000; border-top: 3px solid #6db100; }
+  .mapa-gps .sv-painel[hidden] { display: none; }
+  .mapa-gps .sv-barra { display: flex; align-items: center; gap: 10px; padding: 6px 10px; background: #10161d; color: #fff; font-size: 13px; }
+  .mapa-gps .sv-barra a { margin-left: auto; color: #9ad32c; font-weight: 700; text-decoration: none; }
+  .mapa-gps .sv-barra button { border: 0; background: rgba(255,255,255,.16); color: #fff; width: 32px; height: 32px; border-radius: 16px; cursor: pointer; }
+  .mapa-gps .sv-painel iframe { flex: 1; border: 0; width: 100%; }
+  .boneco { background: none; border: 0; }
+  .boneco svg { width: 30px; height: 42px; fill: #f2b600; stroke: #6b4b00; stroke-width: 1.2; filter: drop-shadow(0 2px 2px rgba(0,0,0,.45)); cursor: grab; }
+  .boneco.fantasma { position: fixed; z-index: 2000; pointer-events: none; width: 30px; height: 42px; }
+  .mapa-gps .fer #ferSv { touch-action: none; cursor: grab; }
+  .mapa-gps .fer #ferSv svg { width: 20px; height: 28px; }
+  @media (min-width: 900px) { .mapa-gps .sv-painel { flex-basis: 48%; } }
+
+  /* botão "ver no mapa" em cada via */
+  table.vias td.acao { width: 1%; white-space: nowrap; text-align: right; }
+  table.vias .ver-via { border: 1px solid var(--linha); background: var(--cartao); color: var(--verde); border-radius: 999px; padding: 4px 10px;
+    font-size: 12px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+  table.vias .ver-via svg { width: 14px; height: 14px; }
   .mapa-gps .aviso { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: rgba(0,0,0,.7); color: #fff;
     padding: 10px 14px; border-radius: 10px; font-size: 14px; z-index: 500; text-align: center; }
 
   /* Voltar ao topo */
+  /* Visão geral, bairros, atalhos da tela inicial */
+  .atalhos-home { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+  .atalhos-home .op { height: 84px; padding: 0 14px; gap: 12px; }
+  .atalhos-home .op .ic { width: 44px; height: 44px; flex-basis: 44px; border-radius: 12px; }
+  .atalhos-home .op .nome { font-size: 15px; white-space: nowrap; }
+  .vg-mapa { position: relative; height: 52vh; min-height: 300px; border-radius: 14px; overflow: hidden; border: 1px solid var(--linha); background: #e9edf2; }
+  #vgMapa { position: absolute; inset: 0; }
+  .vg-mapa .aviso { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: rgba(0,0,0,.7); color: #fff;
+    padding: 10px 14px; border-radius: 10px; font-size: 14px; z-index: 500; }
+  .vg-corpo { display: flex; flex-direction: column; gap: 12px; }
+  .vg-painel { background: var(--cartao); border: 1px solid var(--linha); border-radius: 14px; padding: 10px; }
+  .vg-painel .busca-wrap { margin-bottom: 8px; }
+  .vg-cab { font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--suave); margin: 4px 4px 8px; }
+  .vg-area { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px; border: 0; border-bottom: 1px solid var(--linha);
+    background: none; color: var(--texto); text-align: left; cursor: pointer; }
+  .vg-area:last-child { border-bottom: 0; }
+  .vg-area i, .vg-area-cab i { width: 16px; height: 16px; border-radius: 5px; flex: none; }
+  .vg-area b { font-size: 15px; }
+  .vg-area em { display: block; font-style: normal; font-size: 12px; color: var(--suave); }
+  .vg-area small { margin-left: auto; color: var(--suave); font-size: 12.5px; white-space: nowrap; }
+  .vg-area svg { color: var(--suave); flex: none; }
+  .vg-voltar { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; color: var(--verde); font-weight: 700; padding: 4px 2px 8px; cursor: pointer; }
+  .vg-area-cab { display: flex; align-items: center; gap: 10px; padding: 0 4px 10px; border-bottom: 1px solid var(--linha); margin-bottom: 6px; }
+  .vg-area-cab b { font-size: 17px; display: block; }
+  .vg-area-cab small { color: var(--suave); }
+  .vg-item { display: flex; align-items: stretch; border-radius: 10px; margin-bottom: 4px; }
+  .vg-item.on { background: var(--verde-claro); }
+  .vg-item .vg-ver { flex: 1; text-align: left; border: 0; background: none; color: var(--texto); padding: 8px 10px; cursor: pointer; min-width: 0; }
+  .vg-item .vg-ver b { display: block; font-size: 14.5px; }
+  .vg-item .vg-ver small { display: block; color: var(--suave); font-size: 12.5px; }
+  .vg-item .vg-ver small.achou { color: var(--verde); font-weight: 600; }
+  .vg-item .vg-ver mark { background: var(--destaque); color: inherit; border-radius: 3px; }
+  .vg-item .vg-abrir { border: 0; background: none; color: var(--verde); padding: 0 8px; cursor: pointer; }
+  .vg-legenda { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin: 10px 0 4px; }
+  .vg-legenda button { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--linha); border-radius: 10px;
+    background: var(--cartao); color: var(--texto); font-weight: 700; font-size: 13px; cursor: pointer; text-align: left; }
+  .vg-legenda button i { width: 14px; height: 14px; border-radius: 4px; flex: none; }
+  .vg-legenda button em { display: block; font-style: normal; font-weight: 500; font-size: 11.5px; color: var(--suave); }
+  .vg-legenda button small { margin-left: auto; color: var(--suave); font-weight: 500; font-size: 12px; }
+  .leaflet-tooltip.vg-rotulo { background: rgba(255,255,255,.88); border: 0; box-shadow: none; font-weight: 800; font-size: 12px; color: #1b2a3a; padding: 2px 6px; border-radius: 6px; }
+  .leaflet-tooltip.vg-rotulo::before { display: none; }
+  .vg-pop b { display: block; font-size: 15px; }
+  .vg-pop small { color: #687584; }
+  .vg-pop table { border-collapse: collapse; margin: 6px 0 8px; font-size: 12.5px; }
+  .vg-pop th { text-align: left; color: #687584; font-weight: 600; padding: 1px 8px 1px 0; }
+  .vg-pop button { width: 100%; padding: 8px; border: 0; border-radius: 8px; background: #6db100; color: #fff; font-weight: 700; cursor: pointer; }
+  .grp-servico { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 15px; margin: 16px 2px 8px; }
+  .grp-servico .ic { width: 32px; height: 32px; border-radius: 9px; background: var(--verde-claro); color: var(--verde); display: grid; place-items: center; }
+  .grp-servico small { color: var(--suave); font-weight: 600; }
+
   .topo-btn {
     position: fixed; right: 16px; bottom: calc(env(safe-area-inset-bottom) + 18px); z-index: 30;
     width: 48px; height: 48px; border-radius: 24px; border: 1px solid rgba(255,255,255,.3); background: var(--botao); color: #fff;
@@ -296,6 +397,10 @@
     table.vias td:first-child { font-size: 15px; margin-bottom: 2px; }
     table.vias td:not(:first-child) { font-size: 13px; color: var(--suave); }
     table.vias td:not(:first-child)::before { content: attr(data-r) ": "; font-weight: 700; }
+    table.vias tr { position: relative; }
+    table.vias td.acao { position: absolute; right: 12px; top: 9px; width: auto; }
+    table.vias td.acao::before { content: none; }
+    table.vias tr.tem-acao td:first-child { padding-right: 70px; }
   }
 
   @media (min-width: 900px) {
@@ -309,6 +414,14 @@
     .op { flex-direction: column; align-items: flex-start; height: 230px; padding: 26px 24px; }
     .op .ic { width: 64px; height: 64px; }
     .op .seta { margin-left: 0; margin-top: auto; }
+    .atalhos-home { gap: 20px; margin-top: 20px; }
+    .vg-legenda { grid-template-columns: repeat(5, 1fr); }
+    .vg-corpo { display: grid; grid-template-columns: 340px 1fr; align-items: start; gap: 16px; }
+    .vg-mapa { height: calc(100vh - 290px); min-height: 380px; }
+    .vg-painel { order: -1; height: calc(100vh - 290px); min-height: 380px; overflow-y: auto; }
+    .atalhos-home .op { flex-direction: row; align-items: center; height: 88px; padding: 0 22px; }
+    .atalhos-home .op .ic { width: 48px; height: 48px; }
+    .atalhos-home .op .nome { font-size: 17px; }
     .rodape .faixa { max-width: 960px; }
     .layout { display: grid; grid-template-columns: 360px 1fr; gap: 24px; align-items: start; }
     .col-lista { position: sticky; top: 84px; max-height: calc(100vh - 104px); display: flex; flex-direction: column; }
@@ -421,7 +534,7 @@
 
 <div class="mapa-gps" id="mapaGps" hidden>
   <div class="barra">
-    <span class="nome" id="mapaGpsNome"></span>
+    <span class="nome"><span id="mapaGpsNome"></span><small id="mapaGpsKm" hidden></small></span>
     <button class="vb" id="mapaGpsLocal" aria-label="Mostrar onde estou">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg><span class="rot">Onde estou</span></button>
     <button class="vb" id="mapaGpsSat" aria-label="Satélite">
@@ -432,6 +545,20 @@
   </div>
   <div id="mapaGpsCaixa"></div>
   <div class="aviso" id="mapaGpsAviso" hidden></div>
+  <div class="fer" id="ferramentas">
+    <button id="ferSv" aria-label="Street View: arraste o boneco até a rua" title="Arraste até a rua"><svg viewBox="0 0 24 34"><circle cx="12" cy="6" r="4.2"/><path d="M6.5 12.5h11l-1.6 9h-2.4l-.9 9.5h-2.2l-.9-9.5H8.1z"/></svg><span>Street View</span></button>
+    <button id="ferRegua" aria-label="Régua"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.4 2.4 0 0 1 0-3.4l2.6-2.6a2.4 2.4 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2M11.5 9.5l2-2M8.5 6.5l2-2M17.5 15.5l2-2"/></svg><span>Régua</span></button>
+  </div>
+  <div class="regua-info" id="reguaInfo" hidden>
+    <div><small>Régua</small><b id="reguaTotal">—</b><span id="reguaTexto"></span></div>
+    <button id="reguaDesfazer">Desfazer</button><button id="reguaLimpar">Limpar</button><button id="reguaFechar" aria-label="Fechar régua">✕</button>
+  </div>
+  <div class="via-faixa" id="viaFaixa" hidden><span id="viaNome"></span><button id="viaTodas">Ver todas</button></div>
+  <div class="dica-mapa" id="mapaGpsDica" hidden></div>
+  <div class="sv-painel" id="svPainel" hidden>
+    <div class="sv-barra"><b>Street View</b><a id="svExterno" target="_blank" rel="noopener">Abrir no Google Maps</a><button id="svFechar" aria-label="Fechar Street View">✕</button></div>
+    <iframe id="svQuadro" title="Street View" src="about:blank" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+  </div>
 </div>
 
 <button class="topo-btn" id="btnSubir" aria-label="Voltar ao topo"></button>
@@ -464,13 +591,16 @@
     gps: '<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></g>',
     partilhar: '<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98"/></g>',
     calendario: '<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></g>',
+    local: '<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></g>',
+    livro: '<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></g>',
+    navegar: '<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 19-9-9 19-2-8z"/></g>',
     seta: '<path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M9 6l6 6-6 6"/>'
   };
   function svg(n, t) { return '<svg width="' + (t || 24) + '" height="' + (t || 24) + '" viewBox="0 0 24 24" aria-hidden="true">' + IC[n] + '</svg>'; }
 
   /* ---------- Configuração das operações ---------- */
   var OPERACOES = [
-    { id: "domiciliar", nome: "Domiciliar", icone: "caminhao",
+    { id: "domiciliar", nome: "Domiciliar", icone: "caminhao", areaOpcional: true,
       campos: ["PLANO", "SETOR", "FREQUÊNCIA", "DIAS DE SERVIÇO", "TURNO", "HORÁRIO"] },
     { id: "mutirao", nome: "Mutirão", icone: "ferramentas", porArea: true,
       campos: ["PLANO", "SETOR", "ÁREA", "EQUIPE", "FREQUÊNCIA", "SEMANA DE EXECUÇÃO", "TURNO", "HORÁRIO"] },
@@ -492,7 +622,9 @@
   var D = window.DADOS || {};
   var app = document.getElementById("app");
   var titulo = document.getElementById("titulo");
-  var estado = { busca: {}, areasAbertas: {}, ultimo: {} };
+  var estado = { busca: {}, areasAbertas: {}, ultimo: {}, origem: null, modo: {} };
+  // lista agrupada por área: sempre no Mutirão; na Domiciliar só quando escolhido "Por área"
+  function agrupa(o) { return o.porArea || (o.areaOpcional && estado.modo[o.id] === "area"); }
 
   /* ---------- Utilidades ---------- */
   function esc(s) {
@@ -503,7 +635,7 @@
   function norm(s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim(); }
   function capital(s) {
     return String(s || "").toLowerCase().replace(/(^|\s)(\S+)/g, function (m, esp, pal) {
-      return esp + (/^(e|a|de|da|do|às)$/.test(pal) ? pal : pal.charAt(0).toUpperCase() + pal.slice(1));
+      return esp + (esp && /^(e|a|de|da|do|às)$/.test(pal) ? pal : pal.charAt(0).toUpperCase() + pal.slice(1));
     });
   }
   function acharOp(id) { for (var i = 0; i < OPERACOES.length; i++) if (OPERACOES[i].id === id) return OPERACOES[i]; }
@@ -518,6 +650,7 @@
     var hora = +m[1];
     return hora >= 5 && hora < 17 ? "DIURNO" : "NOTURNO";
   }
+  function areaLista(o, p) { return o.porArea ? p.h["ÁREA"] : String(p.an || "?"); }
   function campo(p, k) {
     if (k === "TURNO") return turno(p);
     if (k === "ÁREA" && p.h[k] === "999") return "Sábados (avulsos)";
@@ -536,7 +669,7 @@
       (t === "vespertino" ? " tarde diurno" : "") + (t === "noturno" ? " noite" : "");
     p._idx = {
       setor: norm(p.h.SETOR),
-      area: norm(p.h["ÁREA"]),
+      area: norm(p.h["ÁREA"] || p.an),
       equipe: norm(p.h.EQUIPE),
       semana: norm(p.h["SEMANA DE EXECUÇÃO"]),
       horario: norm(p.h["HORÁRIO"]).replace(/\s/g, ""),
@@ -680,6 +813,7 @@
       var v = campo(p, k);
       if (v) out.push([ROTULO[k], k === "TURNO" ? capital(v) : v]);
     });
+    if (!o.porArea && p.an) out.push(["Área", "Área " + p.an]);
     if (p.bairros && p.bairros.length) out.push(["Bairros", p.bairros.join(", ")]);
     return out;
   }
@@ -824,10 +958,16 @@
         '<span><span class="nome">' + o.nome + '</span><span class="qtd">' + (n ? n + " setores" : "") + '</span></span>' +
         (n ? svg("seta", 24).replace("<svg", '<svg class="seta"') : "") + '</button>';
     });
+    h += '</div><div class="atalhos-home">' +
+      '<button class="op" data-ir="#/visao-geral"><span class="ic">' + svg("mapa", 26) + '</span><span><span class="nome">Visão geral</span><span class="qtd">10 áreas</span></span></button>' +
+      '<button class="op" data-ir="#/bairros"><span class="ic">' + svg("local", 26) + '</span><span><span class="nome">Bairros</span><span class="qtd">Consulta</span></span></button>';
     h += '</div></section>';
     app.innerHTML = h;
     app.querySelectorAll("[data-op]").forEach(function (b) {
       b.onclick = function () { location.hash = "#/" + b.dataset.op; };
+    });
+    app.querySelectorAll("[data-ir]").forEach(function (b) {
+      b.onclick = function () { location.hash = b.dataset.ir; };
     });
   }
 
@@ -843,7 +983,7 @@
     if (!o || !planos(id).length) { location.hash = "#/"; return; }
     titulo.textContent = o.nome;
     var p = setor ? acharPlano(id, setor) : null;
-    if (p && o.porArea) estado.areasAbertas[id + p.h["ÁREA"]] = true;
+    if (p && agrupa(o)) estado.areasAbertas[id + areaLista(o, p)] = true;
 
     var dica = o.porArea
       ? "Busque por rua, setor, área, semana, turno, horário ou dia."
@@ -854,6 +994,7 @@
           '<div class="cab-op"><span class="ic">' + svg(o.icone, 30) + '</span><div><h2>' + o.nome + '</h2><p>' + planos(id).length + ' setores</p></div></div>' +
           '<div class="busca-wrap">' + svg("lupa", 18) + '<input class="busca" id="busca" type="search" enterkeyhint="search" placeholder="Buscar" autocomplete="off" value="' + esc(estado.busca[id] || "") + '"></div>' +
           '<p class="dica">' + dica + '</p>' +
+          (o.areaOpcional ? '<div class="seg-modo" id="segModo" role="tablist"></div>' : "") +
           '<div class="extras" id="extras" hidden></div>' +
           '<div class="lista" id="lista"></div>' +
         '</div>' +
@@ -870,12 +1011,28 @@
     };
     desenharLista(o, setor);
     desenharExtras(o, setor);
+    desenharModo(o, setor);
     desenharDetalhe(o, p);
     var ativo = app.querySelector(".item.ativo");
     if (ativo && window.innerWidth >= 900) {
       var col = ativo.closest(".lista"), a = ativo.getBoundingClientRect(), c = col.getBoundingClientRect();
       if (a.top < c.top || a.bottom > c.bottom) ativo.scrollIntoView({ block: "nearest" });
     }
+  }
+
+  function desenharModo(o, setorAtivo) {
+    var el = document.getElementById("segModo");
+    if (!el) return;
+    var modo = estado.modo[o.id] === "area" ? "area" : "setor";
+    el.innerHTML = '<button role="tab" data-modo="setor" aria-selected="' + (modo === "setor") + '">Por setor</button>' +
+      '<button role="tab" data-modo="area" aria-selected="' + (modo === "area") + '">Por área</button>';
+    el.querySelectorAll("[data-modo]").forEach(function (b) {
+      b.onclick = function () {
+        estado.modo[o.id] = b.dataset.modo;
+        desenharModo(o, setorAtivo);
+        desenharLista(o, setorAtivo);
+      };
+    });
   }
 
   function itemHtml(o, p, setorAtivo, linhas, f) {
@@ -904,10 +1061,10 @@
     });
 
     var h = "";
-    if (o.porArea) {
+    if (agrupa(o)) {
       var areas = [], porArea = {};
       resultados.forEach(function (r) {
-        var a = r.p.h["ÁREA"];
+        var a = areaLista(o, r.p);
         if (!porArea[a]) { porArea[a] = []; areas.push(a); }
         porArea[a].push(r);
       });
@@ -925,16 +1082,27 @@
       h = resultados.map(function (r) { return itemHtml(o, r.p, setorAtivo, r.linhas, f); }).join("");
     }
     var listas = {};
-    if (!o.porArea && !f) {
+    if (!agrupa(o) && !f) {
       listas.todos = planos(id);
       h = botaoSalvar("todos", listas.todos, "Salvar todos os mapas") + h;
     }
     lista.innerHTML = h || '<div class="vazio">Nenhum setor encontrado.</div>';
-    if (o.porArea) {
+    if (agrupa(o)) {
       lista.querySelectorAll(".area").forEach(function (el) {
         var a = el.dataset.area;
-        listas["area" + a] = planos(id).filter(function (p) { return p.h["ÁREA"] === a; });
+        listas["area" + a] = planos(id).filter(function (p) { return areaLista(o, p) === a; });
         el.querySelector(".sub").insertAdjacentHTML("afterbegin", botaoSalvar("area" + a, listas["area" + a], "Salvar " + (a === "999" ? "os Sábados avulsos" : "a Área " + a)));
+        if (EXTRAS.caderno) {
+          var nomeA = a === "999" ? "Área 999" : "Área " + a;
+          var htmlC = '<div class="salvar"><button class="btn-linha" data-caderno="' + esc(a) + '">' + svg("livro", 18) + '<span>Caderno da ' + nomeA + ' (PDF)</span></button></div>';
+          var sv = el.querySelector(".sub .salvar");
+          if (sv) sv.insertAdjacentHTML("afterend", htmlC); else el.querySelector(".sub").insertAdjacentHTML("afterbegin", htmlC);
+          var bc = el.querySelector("[data-caderno]");
+          bc.onclick = function (ev) {
+            ev.stopPropagation();
+            baixarCaderno(o.nome + " — " + nomeA, [{ o: o, planos: listas["area" + a] }], "Caderno - " + o.nome + " " + nomeA + ".pdf", bc);
+          };
+        }
       });
     }
     ligarSalvar(lista, listas);
@@ -948,7 +1116,7 @@
       };
     });
     lista.querySelectorAll("[data-setor]").forEach(function (b) {
-      b.onclick = function () { location.hash = "#/" + id + "/" + encodeURIComponent(b.dataset.setor); };
+      b.onclick = function () { estado.origem = null; location.hash = "#/" + id + "/" + encodeURIComponent(b.dataset.setor); };
     });
   }
 
@@ -970,6 +1138,7 @@
     if (p.bairros && p.bairros.length) {
       // logo depois do Plano, para a grade de 2/4 colunas continuar fechando certinho
       var bai = '<div class="largo"><dt>Bairros</dt><dd>' + esc(p.bairros.join(", ")) + '</dd></div>';
+      if (!o.porArea && p.an) bai = '<div class="largo"><dt>Área</dt><dd>Área ' + p.an + '</dd></div>' + bai;
       var fimPlano = info.indexOf('</div>') + 6;
       info = info.slice(0, fimPlano) + bai + info.slice(fimPlano);
     }
@@ -987,7 +1156,8 @@
     var mm = linkMyMaps(o, p);
 
     var linhas = p.vias.map(function (v, i) {
-      return '<tr' + (marcadas.indexOf(i) >= 0 ? ' class="marcada"' : "") + '><td>' + esc(v[0]) + '</td><td data-r="Trecho inicial">' + esc(v[1]) + '</td><td data-r="Trecho final">' + esc(v[2]) + '</td></tr>';
+      var verVia = EXTRAS.viasNoMapa && EXTRAS.mapaGps && p.geo ? '<td class="acao"><button class="ver-via" data-via="' + i + '" hidden>' + svg("gps") + 'Mapa</button></td>' : "";
+      return '<tr' + (marcadas.indexOf(i) >= 0 ? ' class="marcada"' : "") + '><td>' + esc(v[0]) + '</td><td data-r="Trecho inicial">' + esc(v[1]) + '</td><td data-r="Trecho final">' + esc(v[2]) + '</td>' + verVia + '</tr>';
     }).join("");
 
     el.innerHTML =
@@ -1001,12 +1171,13 @@
           '<button class="btn" id="baixarJpg">' + svg("imagem") + 'Baixar imagem</button>' +
           '<button class="btn" id="baixarHtml">' + svg("codigo") + 'Baixar setor (HTML)</button>' +
           (EXTRAS.mapaGps && p.geo ? '<button class="btn" id="mapaGpsBtn">' + svg("gps") + 'Mapa com GPS</button>' : "") +
+          (EXTRAS.comoChegar && p.ir ? '<button class="btn" id="chegarBtn">' + svg("navegar") + 'Como chegar</button>' : "") +
           (EXTRAS.compartilhar ? '<button class="btn" id="partilharBtn">' + svg("partilhar") + 'Compartilhar</button>' : "") +
           (mm ? '<a class="btn" href="' + esc(mm) + '" target="_blank" rel="noopener">' + svg("mapa") + 'Abrir no My Maps</a>' : "") +
         '</div>' +
       '</section>' +
       '<section class="bloco"><h3>Vias atendidas (' + p.vias.length + ')</h3>' +
-        '<table class="vias"><thead><tr><th>Via atendida</th><th>Trecho inicial</th><th>Trecho final</th></tr></thead><tbody>' + linhas + '</tbody></table>' +
+        '<table class="vias"><thead><tr><th>Via atendida</th><th>Trecho inicial</th><th>Trecho final</th>' + (EXTRAS.viasNoMapa && EXTRAS.mapaGps && p.geo ? "<th></th>" : "") + '</tr></thead><tbody>' + linhas + '</tbody></table>' +
       '</section>';
 
     var abrir = function () { abrirVisor(o, p, "Setor " + h.SETOR, base); };
@@ -1017,6 +1188,23 @@
     document.getElementById("baixarHtml").onclick = function () { baixarHtml(o, p, this); };
     var bGps = document.getElementById("mapaGpsBtn");
     if (bGps) bGps.onclick = function () { abrirMapaGps(o, p); };
+    var bChegar = document.getElementById("chegarBtn");
+    if (bChegar) bChegar.onclick = function () { comoChegar(o, p, bChegar); };
+    // botão "Mapa" só nas vias que aparecem no desenho
+    if (EXTRAS.viasNoMapa && EXTRAS.mapaGps && p.geo) {
+      carregarGeo(o.id).then(function (geo) {
+        var gs = geo[p.h.SETOR] || {}, trechos = gs.v || {};
+        var nomes = (gs.n || []).filter(Boolean);
+        el.querySelectorAll(".ver-via").forEach(function (b) {
+          var i = +b.dataset.via, v = p.vias[i][0];
+          if (trechos[i] || nomes.some(function (n) { return mesmaVia(v, n); })) {
+            b.hidden = false;
+            b.closest("tr").classList.add("tem-acao");
+            b.onclick = function () { abrirMapaGps(o, p, v, i); };
+          }
+        });
+      }).catch(function () {});
+    }
     var bPart = document.getElementById("partilharBtn");
     if (bPart) bPart.onclick = function () { compartilhar(o, p); };
   }
@@ -1037,9 +1225,12 @@
     var partes = partesRota();
     hashAtual = location.hash;
     opAtual = partes[0] || null;
-    if (partes[1]) estado.ultimo[partes[0]] = partes[1];
+    if (partes[1] && acharOp(partes[0])) estado.ultimo[partes[0]] = partes[1];
     document.body.classList.toggle("em-pagina", partes.length > 0);
     if (!partes.length) telaInicio();
+    else if (partes[0] === "visao-geral") telaVisaoGeral();
+    else if (partes[0] === "bairros") telaBairros();
+    else if (partes[0] === "bairro") telaBairro(partes[1]);
     else telaOperacao(partes[0], partes[1]);
     var opT = partes.length ? acharOp(partes[0]) : null;
     document.title = opT ? opT.nome + (partes[1] ? " — Setor " + partes[1] : "") + " — Mapas do Planejamento" : "Mapas do Planejamento — Belém Limpa";
@@ -1051,6 +1242,8 @@
   }
   document.getElementById("voltar").onclick = function () {
     var partes = partesRota();
+    if (estado.origem && partes.length > 1 && acharOp(partes[0])) { var o = estado.origem; estado.origem = null; location.hash = o; return; }
+    if (partes[0] === "bairro") { location.hash = "#/bairros"; return; }
     location.hash = (partes.length > 1 && window.innerWidth < 900) ? "#/" + partes[0] : "#/";
   };
   document.getElementById("selo").onclick = function () { location.hash = "#/"; };
@@ -1163,8 +1356,14 @@
        setoresAqui:  botão "Setores aqui" na lista (quais setores atendem onde você está)
        compartilhar: botão "Compartilhar" no setor (WhatsApp e outros apps)
        hoje:         botão "Hoje" na lista da Domiciliar (setores com coleta no dia)
+       caderno:      caderno em PDF por bairro e por área
+       streetView:   boneco do Street View no mapa com GPS
+       regua:        régua no mapa com GPS
+       comoChegar:   botão "Como chegar" (abre o Google Maps com a rota)
+       viasNoMapa:   botão "Mapa" em cada via da tabela (acende a via no mapa)
      ===================================================================== */
-  var EXTRAS = { mapaGps: true, setoresAqui: true, compartilhar: true, hoje: true };
+  var EXTRAS = { mapaGps: true, setoresAqui: true, compartilhar: true, hoje: true, caderno: true,
+    streetView: true, regua: true, comoChegar: true, viasNoMapa: true };
 
   var geoCache = {};
   function carregarGeo(op) {
@@ -1287,37 +1486,298 @@
     mg.el.hidden = true;
     document.body.style.overflow = "";
     if (mg.vigia != null) { navigator.geolocation.clearWatch(mg.vigia); mg.vigia = null; }
+    if (mg.mapa) desligarModo();
     if (!semHistorico && history.state && history.state.mapaGps) history.back();
   }
-  function abrirMapaGps(o, p) {
+  // ---- Mapa com GPS: desenho do setor, Street View, régua e vias ----
+  // Street View: sem chave usa o visualizador do Google Maps; com a chave do "Maps Embed API",
+  // usa a versão oficial (cole a chave abaixo).
+  var STREET_VIEW_CHAVE = "";
+  var ICONE_BONECO = '<svg viewBox="0 0 24 34"><circle cx="12" cy="6" r="4.2"/><path d="M6.5 12.5h11l-1.6 9h-2.4l-.9 9.5h-2.2l-.9-9.5H8.1z"/></svg>';
+
+  function nomeChave(s) { return norm(String(s || "").replace(/\(.*$/, "")).replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim(); }
+  var TIPOS_VIA = { rua: 1, avenida: 1, travessa: 1, passagem: 1, alameda: 1, vila: 1, estrada: 1, rodovia: 1, conjunto: 1, beco: 1, viela: 1, quadra: 1, av: 1, tv: 1, r: 1, pass: 1, al: 1 };
+  function palavras(s) { return nomeChave(s).split(" ").filter(function (t) { return t.length > 1 && !TIPOS_VIA[t]; }); }
+  // a via da tabela corresponde a este traço do mapa?
+  function mesmaVia(via, nomeTraco) {
+    if (!nomeTraco) return false;
+    if (nomeChave(via) === nomeChave(nomeTraco)) return true;
+    var a = palavras(via), b = palavras(nomeTraco);
+    if (!a.length || !b.length) return false;
+    var comum = a.filter(function (t) { return b.indexOf(t) >= 0; }).length;
+    return comum / (a.length + b.length - comum) >= 0.6;
+  }
+  function metros(a, b) {
+    var y = (a[0] - b[0]) * 111195, x = (a[1] - b[1]) * 111195 * Math.cos(a[0] * Math.PI / 180);
+    return Math.sqrt(x * x + y * y);
+  }
+  function rumo(a, b) {
+    var y = (b[0] - a[0]), x = (b[1] - a[1]) * Math.cos(a[0] * Math.PI / 180);
+    return (Math.atan2(x, y) * 180 / Math.PI + 360) % 360;
+  }
+  // distância (m) de um ponto a um trecho de reta, e o ponto mais próximo
+  function pertoNoTrecho(p, a, b) {
+    var k = Math.cos(p[0] * Math.PI / 180);
+    var ax = (a[1] - p[1]) * k, ay = a[0] - p[0], bx = (b[1] - p[1]) * k, by = b[0] - p[0];
+    var dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+    var t = L ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L)) : 0;
+    var q = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    return { d: metros(p, q), q: q };
+  }
+  function textoDistancia(m) { return m < 1000 ? Math.round(m) + " m" : (m / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 2 }) + " km"; }
+
+  function abrirStreetView(lat, lng, ang) {
+    ang = Math.round(ang || 0);
+    var painel = document.getElementById("svPainel");
+    var src = STREET_VIEW_CHAVE
+      ? "https://www.google.com/maps/embed/v1/streetview?key=" + encodeURIComponent(STREET_VIEW_CHAVE) + "&location=" + lat.toFixed(6) + "," + lng.toFixed(6) + "&heading=" + ang + "&fov=90"
+      : "https://maps.google.com/maps?q=&layer=c&cbll=" + lat.toFixed(6) + "," + lng.toFixed(6) + "&cbp=11," + ang + ",0,0,0&output=svembed";
+    var ifr = document.getElementById("svQuadro");
+    if (ifr.getAttribute("src") !== src) ifr.setAttribute("src", src);
+    document.getElementById("svExterno").href = "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=" + lat.toFixed(6) + "," + lng.toFixed(6) + "&heading=" + ang;
+    if (painel.hidden) { painel.hidden = false; setTimeout(function () { mg.mapa.invalidateSize(); }, 60); }
+  }
+  function fecharStreetView() {
+    var painel = document.getElementById("svPainel");
+    if (painel.hidden) return;
+    painel.hidden = true;
+    document.getElementById("svQuadro").setAttribute("src", "about:blank");
+    if (mg.mapa) setTimeout(function () { mg.mapa.invalidateSize(); }, 60);
+  }
+
+  // leva o ponto para a rua marcada mais perto (até 80 m) e vira o boneco no sentido da rua
+  function grudarNaRua(latlng) {
+    var p = [latlng.lat, latlng.lng], melhor = null;
+    (mg.tracos || []).forEach(function (t) {
+      var Ls = t.camada.getLatLngs();
+      for (var i = 1; i < Ls.length; i++) {
+        var a = [Ls[i - 1].lat, Ls[i - 1].lng], b = [Ls[i].lat, Ls[i].lng], r = pertoNoTrecho(p, a, b);
+        if (!melhor || r.d < melhor.d) melhor = { d: r.d, q: r.q, ang: rumo(a, b) };
+      }
+    });
+    if (melhor && melhor.d <= 80) return { latlng: window.L.latLng(melhor.q[0], melhor.q[1]), ang: melhor.ang };
+    return { latlng: latlng, ang: 0 };
+  }
+  // coloca o boneco num ponto e abre a rua
+  function colocarBoneco(latlng, ang) {
+    var L = window.L, g = grudarNaRua(latlng);
+    latlng = g.latlng; if (!ang) ang = g.ang;
+    if (!mg.boneco) {
+      mg.boneco = L.marker(latlng, {
+        draggable: true, zIndexOffset: 1000, autoPan: true,
+        icon: L.divIcon({ className: "boneco", iconSize: [30, 42], iconAnchor: [15, 40], html: ICONE_BONECO })
+      });
+      mg.boneco.on("dragend", function () { colocarBoneco(mg.boneco.getLatLng(), 0); });
+    }
+    mg.boneco.setLatLng(latlng).addTo(mg.mapa);
+    ligarModo("sv");
+    abrirStreetView(latlng.lat, latlng.lng, ang || 0);
+    aviso("Arraste o boneco para outra rua.");
+    setTimeout(function () { mg.mapa.panTo(latlng); }, 120);   // o mapa fica menor com o Street View aberto
+  }
+  function tirarBoneco() {
+    if (mg.boneco && mg.mapa.hasLayer(mg.boneco)) mg.mapa.removeLayer(mg.boneco);
+    fecharStreetView();
+  }
+
+  // modos: "sv" (Street View) ou "regua"; null = mapa normal
+  function ligarModo(nome) {
+    if (mg.modo === nome) return;
+    desligarModo();
+    mg.modo = nome;
+    document.getElementById("ferSv").classList.toggle("on", nome === "sv");
+    document.getElementById("ferRegua").classList.toggle("on", nome === "regua");
+    if (nome === "regua") {
+      var L = window.L;
+      mg.regua = { pts: [], camada: L.layerGroup().addTo(mg.mapa) };
+      document.getElementById("mapaGpsCaixa").classList.add("medindo");
+      document.getElementById("reguaInfo").hidden = false;
+      atualizarRegua();
+    }
+  }
+  function desligarModo() {
+    if (!mg.modo) return;
+    if (mg.modo === "sv") tirarBoneco();
+    if (mg.modo === "regua") {
+      if (mg.regua) mg.mapa.removeLayer(mg.regua.camada);
+      mg.regua = null;
+      document.getElementById("mapaGpsCaixa").classList.remove("medindo");
+      document.getElementById("reguaInfo").hidden = true;
+    }
+    document.getElementById("ferSv").classList.remove("on");
+    document.getElementById("ferRegua").classList.remove("on");
+    document.getElementById("mapaGpsDica").hidden = true;
+    mg.modo = null;
+  }
+  function atualizarRegua() {
+    var L = window.L, r = mg.regua;
+    if (!r) return;
+    r.camada.clearLayers();
+    var total = 0;
+    if (r.pts.length > 1) L.polyline(r.pts, { color: "#1b2a3a", weight: 4, dashArray: "8 6", interactive: false }).addTo(r.camada);
+    r.pts.forEach(function (p, i) {
+      if (i) total += metros(r.pts[i - 1], p);
+      var m = L.circleMarker(p, { radius: 6, color: "#1b2a3a", weight: 2, fillColor: "#fff", fillOpacity: 1, interactive: false }).addTo(r.camada);
+      if (i) m.bindTooltip(textoDistancia(total), { permanent: true, direction: "top", offset: [0, -6], className: "regua-rotulo" });
+    });
+    document.getElementById("reguaTotal").textContent = r.pts.length < 2 ? "—" : textoDistancia(total);
+    document.getElementById("reguaTexto").textContent = r.pts.length < 2 ? "Toque no mapa para marcar os pontos" : r.pts.length + " pontos";
+    document.getElementById("reguaDesfazer").disabled = !r.pts.length;
+    document.getElementById("reguaLimpar").disabled = !r.pts.length;
+  }
+  function aviso(txt) {
+    var el = document.getElementById("mapaGpsDica");
+    el.textContent = txt; el.hidden = false;
+    clearTimeout(mg.tAviso);
+    mg.tAviso = setTimeout(function () { el.hidden = true; }, 3000);
+  }
+
+  function ligarFerramentasMapa() {
+    var bt = document.getElementById("ferSv");
+    if (!bt) return;
+    // boneco: arraste do botão até o mapa (ou um toque para colocar no centro do mapa)
+    var arrasto = null;
+    bt.addEventListener("pointerdown", function (e) {
+      if (!mg.mapa) return;
+      e.preventDefault();
+      try { bt.setPointerCapture(e.pointerId); } catch (x) {}
+      arrasto = { x0: e.clientX, y0: e.clientY, fantasma: null };
+    });
+    bt.addEventListener("pointermove", function (e) {
+      if (!arrasto) return;
+      if (!arrasto.fantasma && Math.hypot(e.clientX - arrasto.x0, e.clientY - arrasto.y0) > 6) {
+        arrasto.fantasma = document.createElement("div");
+        arrasto.fantasma.className = "boneco fantasma";
+        arrasto.fantasma.innerHTML = ICONE_BONECO;
+        document.body.appendChild(arrasto.fantasma);
+      }
+      if (arrasto.fantasma) { arrasto.fantasma.style.left = (e.clientX - 15) + "px"; arrasto.fantasma.style.top = (e.clientY - 40) + "px"; }
+    });
+    function soltar(e) {
+      if (!arrasto) return;
+      var a = arrasto; arrasto = null;
+      if (a.fantasma) {
+        a.fantasma.remove();
+        var caixa = document.getElementById("mapaGpsCaixa").getBoundingClientRect();
+        if (e.type === "pointerup" && e.clientX > caixa.left && e.clientX < caixa.right && e.clientY > caixa.top && e.clientY < caixa.bottom) {
+          colocarBoneco(mg.mapa.containerPointToLatLng([e.clientX - caixa.left, e.clientY - caixa.top]), 0);
+        }
+      } else if (e.type === "pointerup") {
+        if (mg.modo === "sv") desligarModo(); else colocarBoneco(mg.mapa.getCenter(), 0);
+      }
+    }
+    bt.addEventListener("pointerup", soltar);
+    bt.addEventListener("pointercancel", soltar);
+    document.getElementById("ferRegua").onclick = function () { if (mg.modo === "regua") desligarModo(); else ligarModo("regua"); };
+    document.getElementById("reguaLimpar").onclick = function () { mg.regua.pts = []; atualizarRegua(); };
+    document.getElementById("reguaDesfazer").onclick = function () { mg.regua.pts.pop(); atualizarRegua(); };
+    document.getElementById("reguaFechar").onclick = desligarModo;
+    document.getElementById("svFechar").onclick = function () { desligarModo(); };
+    document.getElementById("viaTodas").onclick = function () { destacarVia(null); };
+  }
+
+  // destaca no mapa uma via da tabela (ou volta a mostrar todas)
+  // acende no mapa o trecho exato da via (entre o trecho inicial e o final) e apaga o resto
+  function destacarVia(via, idx) {
+    var L = window.L, sel = [];
+    if (mg.realce) { mg.mapa.removeLayer(mg.realce); mg.realce = null; }
+    var trecho = via != null && idx != null && mg.g && mg.g.v ? mg.g.v[idx] : null;
+    (mg.tracos || []).forEach(function (t) {
+      var on = !via || (!trecho && mesmaVia(via, t.nome));
+      t.camada.setStyle(via ? (on ? { color: "#e02a2a", weight: 8, opacity: 1 } : { color: "#e02a2a", weight: 4, opacity: .25 }) : { color: "#e02a2a", weight: 5, opacity: .9 });
+      if (on && via) { sel.push(t.camada); t.camada.bringToFront(); }
+    });
+    if (trecho) {
+      mg.realce = L.layerGroup(trecho.map(function (Ls) {
+        return L.polyline(Ls, { color: "#e02a2a", weight: 9, opacity: 1, interactive: false });
+      })).addTo(mg.mapa);
+      mg.realce.eachLayer(function (c) { sel.push(c); });
+    }
+    var faixa = document.getElementById("viaFaixa");
+    if (via && sel.length) {
+      document.getElementById("viaNome").textContent = via;
+      faixa.hidden = false;
+      mg.mapa.fitBounds(L.featureGroup(sel).getBounds(), { padding: [40, 40], maxZoom: 18 });
+    } else {
+      faixa.hidden = true;
+      if (mg.limites) mg.mapa.fitBounds(mg.limites, { padding: [24, 24] });
+    }
+  }
+
+  function abrirMapaGps(o, p, via, idx) {
     mg.el = document.getElementById("mapaGps");
     document.getElementById("mapaGpsNome").textContent = "Setor " + p.h.SETOR;
     mg.el.hidden = false;
     document.body.style.overflow = "hidden";
     history.pushState({ mapaGps: true }, "");
-    var aviso = document.getElementById("mapaGpsAviso");
-    aviso.hidden = false; aviso.textContent = "Carregando mapa…";
+    var av = document.getElementById("mapaGpsAviso");
+    av.hidden = false; av.textContent = "Carregando mapa…";
+    document.getElementById("viaFaixa").hidden = true;
     Promise.all([carregarLeaflet(), carregarGeo(o.id)]).then(function (r) {
       var L = window.L, g = r[1][p.h.SETOR];
+      mg.g = g;
+      if (mg.realce) { mg.mapa && mg.mapa.removeLayer(mg.realce); mg.realce = null; }
       if (!mg.mapa) {
-        mg.mapa = L.map("mapaGpsCaixa", { zoomControl: true, attributionControl: true });
+        mg.mapa = L.map("mapaGpsCaixa", { zoomControl: true, attributionControl: true }).setView([-1.40, -48.45], 12);
         mg.ruas = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, maxNativeZoom: 19, attribution: "Mapa base © Esri" });
         mg.sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, maxNativeZoom: 19, attribution: "Imagem © Esri" });
         mg.ruas.addTo(mg.mapa);
         mg.camadas = L.layerGroup().addTo(mg.mapa);
+        mg.mapa.on("click", function (e) {
+          if (mg.modo === "regua") { mg.regua.pts.push([e.latlng.lat, e.latlng.lng]); atualizarRegua(); }
+          else if (mg.modo === "sv") colocarBoneco(e.latlng, 0);
+        });
       }
-      mg.camadas.clearLayers();
+      desligarModo();
+      mg.camadas.clearLayers(); mg.tracos = [];
       if (mg.local) { mg.local.forEach(function (x) { mg.mapa.removeLayer(x); }); mg.local = null; }
       setTimeout(function () { mg.mapa.invalidateSize(); }, 50);
-      if (!g) { aviso.textContent = "Este setor ainda não tem o desenho no mapa."; return; }
-      aviso.hidden = true;
+      if (!g) { av.textContent = "Este setor ainda não tem o desenho no mapa."; return; }
+      av.hidden = true;
       var grupo = [];
-      (g.p || []).forEach(function (P) { grupo.push(L.polygon(P, { color: "#3c78b4", weight: 1.5, fillColor: "#8cb4e6", fillOpacity: .35 }).addTo(mg.camadas)); });
-      (g.l || []).forEach(function (Ls) { grupo.push(L.polyline(Ls, { color: "#e02a2a", weight: 5, opacity: .9 }).addTo(mg.camadas)); });
-      var b = L.featureGroup(grupo).getBounds();
-      setTimeout(function () { mg.mapa.invalidateSize(); mg.mapa.fitBounds(b, { padding: [24, 24] }); }, 60);
-    }).catch(function () { aviso.hidden = false; aviso.textContent = "Não foi possível carregar o mapa (sem internet?)."; });
+      (g.p || []).forEach(function (P) { grupo.push(L.polygon(P, { color: "#3c78b4", weight: 1.5, fillColor: "#8cb4e6", fillOpacity: .35, interactive: false }).addTo(mg.camadas)); });
+      (g.l || []).forEach(function (Ls, i) {
+        var nome = (g.n || [])[i] || "";
+        var c = L.polyline(Ls, { color: "#e02a2a", weight: 5, opacity: .9 }).addTo(mg.camadas);
+        c.on("click", function (e) {
+          if (mg.modo) return;                 // régua ou Street View ligados: o toque é da ferramenta
+          L.DomEvent.stopPropagation(e);
+          L.popup().setLatLng(e.latlng).setContent("<b>" + esc(nome || "Via marcada") + "</b>").openOn(mg.mapa);
+        });
+        mg.tracos.push({ camada: c, nome: nome });
+        grupo.push(c);
+      });
+      document.getElementById("mapaGpsKm").hidden = true;   // extensão calculada do desenho: não é dado do PDF
+      mg.limites = L.featureGroup(grupo).getBounds();
+      setTimeout(function () {
+        mg.mapa.invalidateSize();
+        if (via) destacarVia(via, idx); else mg.mapa.fitBounds(mg.limites, { padding: [24, 24] });
+      }, 60);
+    }).catch(function () { av.hidden = false; av.textContent = "Não foi possível carregar o mapa (sem internet?)."; });
   }
+
+  // "Como chegar": rota até o ponto do setor mais perto de onde a pessoa está
+  // (sem localização, vai até o começo da maior via marcada do setor)
+  function comoChegar(o, p, botao) {
+    var janela = window.open("", "_blank");
+    function abrir(dest) {
+      var url = "https://www.google.com/maps/dir/?api=1&destination=" + dest[0].toFixed(6) + "," + dest[1].toFixed(6) + "&travelmode=driving";
+      if (janela) janela.location.href = url; else location.href = url;
+    }
+    if (!navigator.geolocation) { abrir(p.ir); return; }
+    ocupado(botao, true);
+    Promise.all([pegarLocal(), carregarGeo(o.id)]).then(function (r) {
+      var c = [r[0].latitude, r[0].longitude], g = r[1][p.h.SETOR], melhor = null;
+      (g && g.l || []).forEach(function (L) {
+        for (var i = 1; i < L.length; i++) {
+          var t = pertoNoTrecho(c, L[i - 1], L[i]);
+          if (!melhor || t.d < melhor.d) melhor = t;
+        }
+      });
+      abrir(melhor ? melhor.q : p.ir);
+    }).catch(function () { abrir(p.ir); }).then(function () { ocupado(botao, false); });
+  }
+
   function ligarMapaGps() {
     var el = document.getElementById("mapaGps");
     if (!el) return;
@@ -1359,6 +1819,318 @@
     };
   }
   ligarMapaGps();
+  ligarFerramentasMapa();
+  if (!EXTRAS.streetView) document.getElementById("ferSv").hidden = true;
+  if (!EXTRAS.regua) document.getElementById("ferRegua").hidden = true;
+
+  /* ---------- Visão geral (10 áreas + setores), consulta por bairro e caderno em PDF ---------- */
+  var CORES_AREA = { 1: "#2e7d32", 2: "#0277bd", 3: "#ef6c00", 4: "#6a1b9a", 5: "#c62828",
+    6: "#00838f", 7: "#9e9d24", 8: "#6d4c41", 9: "#ad1457", 10: "#283593" };
+  function corArea(n) { return CORES_AREA[n] || "#607080"; }
+  // Mutirão usa a área do próprio PDF (inclusive a 999, dos avulsos); os outros serviços, a área onde o setor fica
+  function areaDe(o, p) { return o.porArea ? +p.h["ÁREA"] : p.an; }
+  var areasPronto = null;
+  function carregarAreas() {
+    if (!areasPronto) areasPronto = fetch("geo/areas.json").then(function (r) { if (!r.ok) throw 0; return r.json(); });
+    return areasPronto;
+  }
+  function abrirSetorDe(origem, opId, setor) {
+    estado.origem = origem;
+    location.hash = "#/" + opId + "/" + encodeURIComponent(setor);
+  }
+  function infoCurta(o, p) {
+    var h = p.h, linhas = [];
+    linhas.push(["Frequência", capital(h["FREQUÊNCIA"])]);
+    if (h["DIAS DE SERVIÇO"]) linhas.push(["Dias", capital(h["DIAS DE SERVIÇO"])]);
+    if (h["SEMANA DE EXECUÇÃO"]) linhas.push(["Semana", h["SEMANA DE EXECUÇÃO"]]);
+    linhas.push(["Turno", capital(turno(p))]);
+    linhas.push(["Horário", campo(p, "HORÁRIO")]);
+    return linhas;
+  }
+
+  // ---- Visão geral ----
+  // Mapa com as 10 áreas e os setores do serviço escolhido, e ao lado (no celular, embaixo)
+  // um painel com a lista das áreas, os setores da área escolhida e uma busca.
+  var vg = { mapa: null, servico: "domiciliar", area: null, busca: "", camadas: {}, limites: {}, areas: [] };
+  function telaVisaoGeral() {
+    titulo.textContent = "Visão geral";
+    var ops = OPERACOES.filter(function (o) { return planos(o.id).length; });
+    if (!acharOp(vg.servico) || !planos(vg.servico).length) vg.servico = ops[0].id;
+    app.innerHTML =
+      '<section class="vg">' +
+        '<div class="cab-op"><span class="ic">' + svg("mapa", 30) + '</span><div><h2>Visão geral</h2><p>As 10 áreas e os setores de cada serviço</p></div></div>' +
+        '<div class="extras">' + ops.map(function (o) {
+          return '<button class="chip-btn' + (o.id === vg.servico ? " on" : "") + '" data-servico="' + o.id + '">' + svg(o.icone, 18) + o.nome + '</button>';
+        }).join("") + '</div>' +
+        '<div class="vg-corpo">' +
+          '<div class="vg-mapa"><div id="vgMapa"></div><div class="aviso" id="vgAviso">Carregando mapa…</div></div>' +
+          '<aside class="vg-painel">' +
+            '<div class="busca-wrap">' + svg("lupa", 18) + '<input class="busca" id="vgBusca" type="search" placeholder="Buscar rua ou setor" autocomplete="off" value="' + esc(vg.busca) + '"></div>' +
+            '<div id="vgPainel"></div>' +
+          '</aside>' +
+        '</div>' +
+      '</section>';
+    app.querySelectorAll("[data-servico]").forEach(function (b) {
+      b.onclick = function () { vg.servico = b.dataset.servico; vg.area = null; telaVisaoGeral(); };
+    });
+    var inp = document.getElementById("vgBusca");
+    inp.oninput = function () { vg.busca = inp.value; desenharPainelVg(); };
+    Promise.all([carregarLeaflet(), carregarAreas(), carregarGeo(vg.servico)]).then(function (r) {
+      desenharVisaoGeral(r[1], r[2]);
+    }).catch(function (e) {
+      if (window.console) console.error(e);
+      var av = document.getElementById("vgAviso");
+      if (av) { av.hidden = false; av.textContent = "Não foi possível carregar o mapa (sem internet?)."; }
+    });
+  }
+  function desenharVisaoGeral(areas, geo) {
+    var L = window.L, el = document.getElementById("vgMapa");
+    if (!el) return;
+    document.getElementById("vgAviso").hidden = true;
+    if (vg.mapa) { vg.mapa.remove(); vg.mapa = null; }
+    var mapa = vg.mapa = L.map(el, { preferCanvas: true, zoomControl: true }).setView([-1.40, -48.45], 11);
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+      { maxZoom: 19, attribution: "Mapa base © Esri" }).addTo(mapa);
+    var o = acharOp(vg.servico), tudo = [];
+    vg.camadas = {}; vg.cores = {}; vg.limites = {}; vg.areas = areas;
+    planos(o.id).forEach(function (p) {
+      var g = geo[p.h.SETOR];
+      if (!g) return;
+      var cor = corArea(areaDe(o, p)), camadas = [];
+      (g.p || []).forEach(function (P) { camadas.push(L.polygon(P, { color: cor, weight: 1, fillColor: cor, fillOpacity: .28 })); });
+      (g.l || []).forEach(function (Ls) { camadas.push(L.polyline(Ls, { color: cor, weight: o.porArea ? 3 : 1.5, opacity: .9 })); });
+      var grupo = L.featureGroup(camadas).addTo(mapa);
+      grupo.bindPopup(popupSetor(o, p), { maxWidth: 260 });
+      grupo.on("popupopen", function () { destacarSetorVg(p.h.SETOR); });
+      grupo.on("popupclose", function () { realcarSetores(vg.listaAtual); });
+      vg.camadas[p.h.SETOR] = grupo;
+      vg.cores[p.h.SETOR] = cor;
+      var a = areaDe(o, p);
+      if (a === 999) vg.limites[999] = vg.limites[999] ? vg.limites[999].extend(grupo.getBounds()) : L.latLngBounds(grupo.getBounds().getSouthWest(), grupo.getBounds().getNorthEast());
+      tudo.push(grupo);
+    });
+    areas.forEach(function (a) {
+      var pol = L.polygon(a.p.map(function (r) { return [r]; }), { color: corArea(a.n), weight: 2.5, fill: false, interactive: false }).addTo(mapa);
+      vg.limites[a.n] = pol.getBounds();
+      L.tooltip({ permanent: true, direction: "center", className: "vg-rotulo", interactive: false })
+        .setContent("Área " + a.n).setLatLng(pol.getBounds().getCenter()).addTo(mapa);
+    });
+    vg.todos = tudo.length ? L.featureGroup(tudo).getBounds() : L.latLngBounds([[-1.47, -48.52], [-1.05, -48.33]]);
+    mapa.on("popupopen", function (e) {
+      var b = e.popup.getElement().querySelector("[data-abrir]");
+      if (b) b.onclick = function () { abrirSetorDe("#/visao-geral", o.id, b.dataset.abrir); };
+    });
+    desenharPainelVg(true);
+  }
+  function popupSetor(o, p) {
+    return '<div class="vg-pop"><b>' + (o.porArea ? "" : "Setor ") + esc(p.h.SETOR) + '</b><small>' + o.nome +
+      (areaDe(o, p) ? " · Área " + areaDe(o, p) : "") + '</small><table>' + infoCurta(o, p).map(function (l) {
+        return "<tr><th>" + l[0] + "</th><td>" + esc(l[1]) + "</td></tr>";
+      }).join("") + '</table><button data-abrir="' + esc(p.h.SETOR) + '">Abrir setor</button></div>';
+  }
+  // deixa em destaque só os setores da lista (os outros ficam apagados)
+  function realcarSetores(lista) {
+    var o = acharOp(vg.servico), set = {};
+    vg.listaAtual = lista;
+    (lista || []).forEach(function (p) { set[p.h.SETOR] = 1; });
+    Object.keys(vg.camadas).forEach(function (s) {
+      var on = !lista || set[s];
+      vg.camadas[s].eachLayer(function (c) {
+        var linha = !c.getLatLngs || !(c instanceof window.L.Polygon);
+        c.setStyle({ color: vg.cores[s], fillColor: vg.cores[s], opacity: on ? .9 : .15, fillOpacity: on ? .28 : .05,
+          weight: linha ? (o.porArea ? 3 : 1.5) : 1 });
+      });
+    });
+  }
+  // setor escolhido: ruas em vermelho e mais grossas; o resto fica apagado
+  function destacarSetorVg(setor) {
+    Object.keys(vg.camadas).forEach(function (s) {
+      var on = s === setor;
+      vg.camadas[s].eachLayer(function (c) {
+        var poli = c instanceof window.L.Polygon;
+        c.setStyle(on ? { color: "#e02a2a", fillColor: "#e02a2a", opacity: 1, fillOpacity: poli ? .18 : 0, weight: poli ? 2 : 5 }
+                      : { color: vg.cores[s], fillColor: vg.cores[s], opacity: .15, fillOpacity: .04 });
+      });
+      if (on) vg.camadas[s].bringToFront();
+    });
+  }
+  function focarSetor(setor) {
+    var g = vg.camadas[setor];
+    if (!g || !vg.mapa) return;
+    vg.mapa.fitBounds(g.getBounds(), { padding: [30, 30], maxZoom: 16 });
+    g.openPopup(g.getBounds().getCenter());
+    if (window.innerWidth < 900) document.getElementById("vgMapa").scrollIntoView({ block: "center", behavior: "smooth" });
+  }
+  function linhaSetorVg(o, p, extra) {
+    return '<div class="vg-item" data-setor="' + esc(p.h.SETOR) + '"><button class="vg-ver"><b>' + (o.porArea ? "" : "Setor ") + esc(p.h.SETOR) + '</b>' +
+      '<small>' + esc(resumo(o, p)) + '</small>' + (extra ? '<small class="achou">' + extra + '</small>' : "") + '</button>' +
+      '<button class="vg-abrir" aria-label="Abrir setor">' + svg("seta", 20) + '</button></div>';
+  }
+  function desenharPainelVg(inicio) {
+    var el = document.getElementById("vgPainel");
+    if (!el || !vg.mapa) return;
+    var o = acharOp(vg.servico), h = "", lista = null;
+    var cont = {};
+    planos(o.id).forEach(function (p) { var a = areaDe(o, p); if (a) cont[a] = (cont[a] || 0) + 1; });
+    var q = vg.busca.trim();
+    if (q) {
+      // busca: mesma lógica da lista (rua, setor, dia, turno, semana, horário)
+      var f = interpretar(q), achados = [];
+      planos(o.id).forEach(function (p) { var l = confere(p, f); if (l) achados.push({ p: p, l: l }); });
+      lista = achados.map(function (x) { return x.p; });
+      h = '<div class="vg-cab">' + achados.length + (achados.length === 1 ? " setor encontrado" : " setores encontrados") + '</div>' +
+        achados.map(function (x) {
+          var rua = x.l.length && f.resto ? marcar(x.p.vias[x.l[0]].filter(function (c) { return norm(c).indexOf(f.resto) >= 0; })[0] || x.p.vias[x.l[0]][0], f.resto) : "";
+          return linhaSetorVg(o, x.p, rua);
+        }).join("");
+      if (achados.length && vg.camadas[achados[0].p.h.SETOR]) {
+        var L = window.L, grupos = achados.map(function (x) { return vg.camadas[x.p.h.SETOR]; }).filter(Boolean);
+        if (grupos.length) vg.mapa.fitBounds(L.featureGroup(grupos).getBounds(), { padding: [20, 20], maxZoom: 16 });
+      }
+    } else if (vg.area) {
+      var a = vg.area, info = vg.areas.filter(function (x) { return x.n === a; })[0];
+      lista = planos(o.id).filter(function (p) { return areaDe(o, p) === a; });
+      h = '<button class="vg-voltar">' + svg("back", 18) + 'Todas as áreas</button>' +
+        '<div class="vg-area-cab"><i style="background:' + corArea(a) + '"></i><div><b>Área ' + a + '</b><small>' +
+        (info && info.km2 ? info.km2.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " km² · " : "") +
+        lista.length + (lista.length === 1 ? " setor" : " setores") + '</small></div></div>' +
+        lista.map(function (p) { return linhaSetorVg(o, p, ""); }).join("");
+      if (vg.limites[a]) vg.mapa.fitBounds(vg.limites[a], { padding: [10, 10] });
+    } else {
+      var lista_a = vg.areas.map(function (x) { return { n: x.n, km2: x.km2 }; });
+      if (cont[999]) lista_a.push({ n: 999 });
+      h = '<div class="vg-cab">Áreas</div>' + lista_a.map(function (x) {
+        return '<button class="vg-area" data-area="' + x.n + '"><i style="background:' + corArea(x.n) + '"></i><span><b>Área ' + x.n + '</b>' +
+          (x.km2 ? '<em>' + x.km2.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + ' km²</em>' : "") + '</span>' +
+          '<small>' + (cont[x.n] || 0) + (cont[x.n] === 1 ? " setor" : " setores") + '</small>' + svg("seta", 18) + '</button>';
+      }).join("");
+      if (!inicio) vg.mapa.fitBounds(vg.todos, { padding: [10, 10] });
+      else vg.mapa.fitBounds(vg.todos, { padding: [10, 10] });
+    }
+    el.innerHTML = h || '<div class="vazio">Nenhum setor encontrado.</div>';
+    realcarSetores(lista);
+    el.querySelectorAll("[data-area]").forEach(function (b) {
+      b.onclick = function () { vg.area = +b.dataset.area; desenharPainelVg(); el.closest(".vg-painel").scrollTop = 0; };
+    });
+    var bv = el.querySelector(".vg-voltar");
+    if (bv) bv.onclick = function () { vg.area = null; desenharPainelVg(); };
+    el.querySelectorAll(".vg-item").forEach(function (it) {
+      it.querySelector(".vg-ver").onclick = function () {
+        el.querySelectorAll(".vg-item.on").forEach(function (x) { x.classList.remove("on"); });
+        it.classList.add("on");
+        focarSetor(it.dataset.setor);
+      };
+      it.querySelector(".vg-abrir").onclick = function () { abrirSetorDe("#/visao-geral", o.id, it.dataset.setor); };
+    });
+  }
+
+  // ---- Consulta por bairro ----
+  function indiceBairros() {
+    var idx = {};
+    OPERACOES.forEach(function (o) {
+      planos(o.id).forEach(function (p) {
+        (p.bairros || []).forEach(function (b) {
+          idx[b] = idx[b] || {};
+          (idx[b][o.id] = idx[b][o.id] || []).push(p);
+        });
+      });
+    });
+    return idx;
+  }
+  function telaBairros() {
+    titulo.textContent = "Bairros";
+    var idx = indiceBairros(), nomes = Object.keys(idx).sort(function (a, b) { return a.localeCompare(b, "pt-BR"); });
+    app.innerHTML =
+      '<section class="bairros">' +
+        '<div class="cab-op"><span class="ic">' + svg("local", 30) + '</span><div><h2>Consulta por bairro</h2><p>' + nomes.length + ' bairros</p></div></div>' +
+        '<div class="busca-wrap">' + svg("lupa", 18) + '<input class="busca" id="buscaBairro" type="search" placeholder="Buscar bairro" autocomplete="off" value="' + esc(estado.buscaBairro || "") + '"></div>' +
+        '<p class="dica">Toque no bairro para ver os setores de cada serviço que passam por ele.</p>' +
+        '<div class="lista" id="listaBairros"></div>' +
+      '</section>';
+    var inp = document.getElementById("buscaBairro");
+    function desenhar() {
+      var q = norm(estado.buscaBairro || "");
+      var h = nomes.filter(function (n) { return !q || norm(n).indexOf(q) >= 0; }).map(function (n) {
+        var partes = OPERACOES.filter(function (o) { return idx[n][o.id]; }).map(function (o) { return o.nome + " " + idx[n][o.id].length; });
+        return '<button class="item" data-bairro="' + esc(n) + '"><span><span class="setor">' + esc(n) + '</span><br><span class="resumo">' +
+          esc(partes.join(" · ")) + '</span></span>' + svg("seta", 20).replace("<svg", '<svg class="seta"') + '</button>';
+      }).join("");
+      document.getElementById("listaBairros").innerHTML = h || '<div class="vazio">Nenhum bairro encontrado.</div>';
+      document.querySelectorAll("[data-bairro]").forEach(function (b) {
+        b.onclick = function () { location.hash = "#/bairro/" + encodeURIComponent(b.dataset.bairro); };
+      });
+    }
+    inp.oninput = function () { estado.buscaBairro = inp.value; desenhar(); };
+    desenhar();
+  }
+  function telaBairro(nome) {
+    titulo.textContent = nome;
+    var idx = indiceBairros(), dados = idx[nome];
+    if (!dados) { location.hash = "#/bairros"; return; }
+    var grupos = OPERACOES.filter(function (o) { return dados[o.id]; }).map(function (o) { return { o: o, planos: dados[o.id] }; });
+    var total = grupos.reduce(function (t, g) { return t + g.planos.length; }, 0);
+    app.innerHTML =
+      '<section class="bairro">' +
+        '<div class="cab-op"><span class="ic">' + svg("local", 30) + '</span><div><h2>' + esc(nome) + '</h2><p>' + total + (total === 1 ? " setor" : " setores") + ' passam por este bairro</p></div></div>' +
+        (EXTRAS.caderno ? '<div class="salvar"><button class="btn-linha" id="cadernoBairro">' + svg("livro", 18) + '<span>Baixar caderno do bairro (PDF)</span></button></div>' : "") +
+        grupos.map(function (g) {
+          return '<div class="grp-servico"><span class="ic">' + svg(g.o.icone, 22) + '</span>' + g.o.nome + ' <small>' + g.planos.length + '</small></div>' +
+            '<div class="lista">' + g.planos.map(function (p) { return itemHtml(g.o, p, null, null, null).replace('data-setor=', 'data-op="' + g.o.id + '" data-setor='); }).join("") + '</div>';
+        }).join("") +
+      '</section>';
+    app.querySelectorAll("[data-setor]").forEach(function (b) {
+      b.onclick = function () { abrirSetorDe("#/bairro/" + encodeURIComponent(nome), b.dataset.op, b.dataset.setor); };
+    });
+    var bc = document.getElementById("cadernoBairro");
+    if (bc) bc.onclick = function () { baixarCaderno("Bairro " + nome, grupos, "Caderno - Bairro " + nome + ".pdf", bc); };
+  }
+
+  // ---- Caderno em PDF: capa com a lista + mapa e vias de cada setor ----
+  function paginasSetor(doc, o, p, bytes) {
+    doc.addPage("a4", "landscape");
+    doc.addImage(bytes, "JPEG", 0, 0, 297, 210, undefined, "FAST");
+    doc.addPage("a4", "landscape");
+    doc.setFont("helvetica", "bold"); doc.setFontSize(16); doc.setTextColor(27, 42, 58);
+    doc.text(o.nome + " — Setor " + p.h.SETOR, 12, 16);
+    doc.autoTable({ startY: 22, theme: "grid", styles: { fontSize: 9, cellPadding: 1.8 },
+      columnStyles: { 0: { fontStyle: "bold", cellWidth: 45 } }, body: linhasInfo(o, p), margin: { left: 12, right: 12 } });
+    doc.autoTable({ startY: doc.lastAutoTable.finalY + 6, theme: "striped",
+      head: [["#", "Via atendida", "Trecho inicial", "Trecho final"]],
+      body: p.vias.map(function (v, i) { return [i + 1, v[0], v[1], v[2]]; }),
+      styles: { fontSize: 9, cellPadding: 1.8 }, headStyles: { fillColor: [95, 158, 0] },
+      columnStyles: { 0: { cellWidth: 9, halign: "right" } }, margin: { left: 12, right: 12 } });
+  }
+  function baixarCaderno(tituloCad, grupos, arquivo, botao) {
+    var txt = botao && botao.querySelector("span"), original = txt ? txt.textContent : "";
+    var itens = [];
+    grupos.forEach(function (g) { g.planos.forEach(function (p) { itens.push({ o: g.o, p: p }); }); });
+    ocupado(botao, true);
+    carregarScript("vendor/jspdf.umd.min.js").then(function () { return carregarScript("vendor/jspdf.plugin.autotable.min.js"); }).then(function () {
+      var doc = new window.jspdf.jsPDF({ orientation: "landscape", unit: "mm", format: "a4", compress: true });
+      doc.setProperties({ title: "Caderno — " + tituloCad });
+      doc.setFont("helvetica", "bold"); doc.setFontSize(22); doc.setTextColor(27, 42, 58);
+      doc.text("Caderno — " + tituloCad, 14, 22);
+      doc.setFont("helvetica", "normal"); doc.setFontSize(11); doc.setTextColor(90, 100, 110);
+      doc.text("Mapas do Planejamento · " + itens.length + (itens.length === 1 ? " setor" : " setores"), 14, 30);
+      doc.autoTable({ startY: 36, theme: "striped", styles: { fontSize: 9, cellPadding: 1.8 }, headStyles: { fillColor: [95, 158, 0] },
+        head: [["Serviço", "Setor", "Frequência", "Dias / Semana", "Turno", "Horário"]],
+        body: itens.map(function (x) {
+          var h = x.p.h;
+          return [x.o.nome, h.SETOR, capital(h["FREQUÊNCIA"]), h["DIAS DE SERVIÇO"] ? capital(h["DIAS DE SERVIÇO"]) : "Semana " + h["SEMANA DE EXECUÇÃO"],
+            capital(turno(x.p)), campo(x.p, "HORÁRIO")];
+        }), margin: { left: 14, right: 14 } });
+      var k = 0;
+      function proximo() {
+        if (k >= itens.length) return Promise.resolve();
+        var x = itens[k++];
+        if (txt) txt.textContent = "Montando caderno… " + k + " de " + itens.length;
+        return pegar(urlMapa(x.p, x.p.prev ? "prev" : "img"), "buffer").then(function (b) {
+          paginasSetor(doc, x.o, x.p, new Uint8Array(b));
+        }).then(proximo);
+      }
+      return proximo().then(function () { salvarBlob(doc.output("blob"), arquivo); });
+    }).catch(falhou).then(function () { ocupado(botao, false); if (txt) txt.textContent = original; });
+  }
 
   /* ---------- Voltar ao topo ---------- */
   var btnSubir = document.getElementById("btnSubir");

@@ -12,7 +12,7 @@ O PDF do setor é montado no próprio aparelho (mapa + página com as vias).
 
 Requer: pip install pymupdf pillow
 """
-import hashlib, json, os, re, sys
+import hashlib, json, math, os, re, sys
 from corrigir_vias import corrigir_via
 import pymupdf as fitz
 from PIL import Image
@@ -221,17 +221,38 @@ def bairro_do_ponto(pt):
 
 
 def bairros_pela_geometria(geo):
-    """Bairros onde passam as vias atendidas (pelo menos 10% da extensão ou 300 m)."""
+    """Bairros por onde passam as vias atendidas (pelo menos 10% da extensão ou 300 m).
+    Trechos em cima da divisa entre dois bairros (rua que separa os bairros) não contam,
+    para o bairro vizinho não entrar só por causa da rua de divisa."""
     if not BAIRROS_POL or not geo:
         return None
-    ext = {}
+    ext, divisa = {}, {}
+    folga = 30 / 111000                      # 30 m para cada lado da via
     for L in geo.get("linhas", []):
         for a, b in zip(L[:-1], L[1:]):
-            m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-            dist = ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5 * 111000
-            nome = bairro_do_ponto(m)
-            if nome:
-                ext[nome] = ext.get(nome, 0) + dist
+            dy, dx = b[0] - a[0], b[1] - a[1]
+            comp = (dy * dy + dx * dx) ** 0.5
+            if not comp:
+                continue
+            n = max(1, int(comp * 111000 / 20))      # pedaços de ~20 m
+            ny, nx = -dx / comp * folga, dy / comp * folga
+            for k in range(n):
+                t = (k + .5) / n
+                m = (a[0] + dy * t, a[1] + dx * t)
+                nome = bairro_do_ponto(m)
+                if not nome:
+                    continue
+                lados = {bairro_do_ponto((m[0] + ny, m[1] + nx)), bairro_do_ponto((m[0] - ny, m[1] - nx))}
+                if lados == {nome}:
+                    ext[nome] = ext.get(nome, 0) + comp * 111000 / n
+                else:                        # rua de divisa: conta os dois lados
+                    for lado in (lados | {nome}) - {None}:
+                        divisa[lado] = divisa.get(lado, 0) + comp * 111000 / n
+    # setor que anda mais em rua de divisa do que dentro dos bairros (ex.: só uma avenida que separa
+    # bairros): os bairros dos dois lados entram
+    if sum(divisa.values()) / 2 > sum(ext.values()):
+        for k, v in divisa.items():
+            ext[k] = ext.get(k, 0) + v
     if not ext:
         for P in geo.get("poligonos", []):
             for pt in P:
@@ -242,6 +263,50 @@ def bairros_pela_geometria(geo):
     if not total:
         return None
     return sorted(n for n, v in ext.items() if v / total >= 0.10 or (geo.get("linhas") and v >= 300))
+
+
+# As 10 áreas novas (arquivo KML na pasta do projeto)
+AREAS = []
+_arq_a = os.path.join(ROOT, "Mapa de Localização das Novas Áreas.kml")
+if os.path.exists(_arq_a):
+    import xml.etree.ElementTree as ET
+    _k = "{http://www.opengis.net/kml/2.2}"
+    for _pm in ET.parse(_arq_a).getroot().iter(_k + "Placemark"):
+        _n = int(re.sub(r"\D", "", _pm.find(_k + "name").text))
+        _aneis = []
+        for _c in _pm.iter(_k + "coordinates"):
+            _aneis.append([(float(t.split(",")[1]), float(t.split(",")[0])) for t in _c.text.split()])
+        AREAS.append((_n, _aneis))
+    AREAS.sort()
+
+
+def area_do_setor(geo):
+    """Área nova onde fica a maior parte do setor (pela extensão das vias) e as outras
+    áreas por onde ele também passa (10% ou mais), ex.: (7, {8: 36})."""
+    if not AREAS or not geo:
+        return None, {}
+    ext = {}
+    for L in geo.get("linhas", []):
+        for a, b in zip(L[:-1], L[1:]):
+            m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+            comp = ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5
+            for n, aneis in AREAS:
+                if any(_dentro(m, an) for an in aneis):
+                    ext[n] = ext.get(n, 0) + comp
+                    break
+    if not ext:
+        for P in geo.get("poligonos", []):
+            for pt in P:
+                for n, aneis in AREAS:
+                    if any(_dentro(pt, an) for an in aneis):
+                        ext[n] = ext.get(n, 0) + 1
+                        break
+    total = sum(ext.values())
+    if not total:
+        return None, {}
+    principal = max(ext, key=ext.get)
+    outras = {n: round(v / total * 100) for n, v in ext.items() if n != principal and v / total >= 0.10}
+    return principal, outras
 
 
 # geometria (centro/zoom para o My Maps), se já foi gerada pelo gerar_geo.py
@@ -288,6 +353,17 @@ for op, fname, lig in OPS:
         plano = {"h": h, "bairros": bai, "vias": vias, "img": img, "prev": prev, "v": md5.hexdigest()[:8]}
         if g and g.get("c"):
             plano["geo"] = {"c": g["c"], "z": g["z"]}
+        an, _ = area_do_setor(g)          # área onde está a maior parte das vias do setor (KML das áreas)
+        if an:
+            plano["an"] = an
+        if g and g.get("linhas"):
+            # extensão das vias marcadas no mapa (km) e um ponto sobre a rua para o "Como chegar"
+            def _m(a, b):
+                return math.hypot(a[0] - b[0], (a[1] - b[1]) * math.cos(math.radians(a[0]))) * 111195
+            comps = [sum(_m(a, b) for a, b in zip(L[:-1], L[1:])) for L in g["linhas"]]
+            plano["km"] = round(sum(comps) / 1000, 1)
+            maior = g["linhas"][comps.index(max(comps))]
+            plano["ir"] = [round(maior[0][0], 6), round(maior[0][1], 6)]
         plans.append(plano)
         print(op, i, setor, len(vias), flush=True)
         i = j
@@ -298,9 +374,25 @@ if GEO:
     os.makedirs(os.path.join(OUT, "geo"), exist_ok=True)
     for op, setores in GEO.items():
         arr = lambda L: [[round(a, 5), round(b, 5)] for a, b in L]
-        out = {k: {"l": [arr(L) for L in v["linhas"]], "p": [arr(P) for P in v["poligonos"]]} for k, v in setores.items()}
+        out = {k: {"l": [arr(L) for L in v["linhas"]], "p": [arr(P) for P in v["poligonos"]], "n": v.get("nomes", []),
+                   # trecho de cada via da tabela (botão "Mapa"), feito pelo mapear_vias.py
+                   "v": {i: [arr(L) for L in Ls] for i, Ls in (v.get("vias") or {}).items()}}
+               for k, v in setores.items()}
         with open(os.path.join(OUT, "geo", op + ".json"), "w", encoding="utf-8") as f:
             json.dump(out, f, separators=(",", ":"))
+
+# contorno das 10 áreas para a visão geral
+if AREAS:
+    os.makedirs(os.path.join(OUT, "geo"), exist_ok=True)
+    with open(os.path.join(OUT, "geo", "areas.json"), "w", encoding="utf-8") as f:
+        def _km2(anel):
+            lat0 = sum(p[0] for p in anel) / len(anel)
+            kx, ky = 111320 * math.cos(math.radians(lat0)), 110574
+            q = [(p[1] * kx, p[0] * ky) for p in anel]
+            return abs(sum(q[i][0] * q[i - 1][1] - q[i - 1][0] * q[i][1] for i in range(len(q)))) / 2 / 1e6
+        json.dump([{"n": n, "km2": round(sum(_km2(a) for a in aneis), 2),
+                    "p": [[[round(a, 5), round(b, 5)] for a, b in anel] for anel in aneis]} for n, aneis in AREAS],
+                  f, separators=(",", ":"))
 
 with open(os.path.join(OUT, "dados.js"), "w", encoding="utf-8") as f:
     f.write("window.DADOS = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n")
