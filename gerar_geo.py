@@ -35,7 +35,7 @@ SAIDA = os.path.join(ROOT, "mymaps_pdf")
 OPS = [
     ("domiciliar", "Mapa Coleta - Operação.pdf", "Coleta Domiciliar"),
     ("mutirao", "Mapa Mutirão - Operação.pdf", "Mutirão"),
-    # ("varricao", "Mapa Varrição - Operação.pdf", "Varrição"),
+    ("varricao", "Mapa Coleta - Varrição.pdf", "Varrição"),
 ]
 SO = [a.split("=", 1)[1] for a in sys.argv if a.startswith("--so=")]   # ex.: --so=01.65 (teste)
 SO = SO[0].split(",") if SO else []
@@ -63,22 +63,75 @@ def amostrar(pts, passo):
     return np.vstack(out)
 
 
+# Shape de ruas usado hoje pela operação (mesmas ruas e nomes do fundo dos mapas em PDF)
+SHAPE_RUAS = os.path.join(ROOT, "v3_Mapa_Belem_v06_10_2026", "v3_Mapa_Belem_v06_10_2026", "v3_Mapa_Belem_v06_10_2026")
+
+
+def ler_shape_ruas():
+    """Lê o shapefile de ruas (só o nome e a linha). Devolve (nomes, [(índice do nome, pontos em metros)])."""
+    import struct
+    with open(SHAPE_RUAS + ".dbf", "rb") as d:
+        hd = d.read(32)
+        n = struct.unpack("<I", hd[4:8])[0]
+        hl, rl = struct.unpack("<HH", hd[8:12])
+        campos, pos = [], 1
+        while True:
+            c = d.read(32)
+            if c[0] == 0x0D:
+                break
+            campos.append((c[:11].split(b"\x00")[0].decode("latin1"), pos, c[16]))
+            pos += c[16]
+        _, p0, ln = next(c for c in campos if c[0] == "name")
+        d.seek(hl)
+        nomes_reg = []
+        for _ in range(n):
+            r = d.read(rl)
+            nomes_reg.append(r[p0:p0 + ln].decode("utf-8", "replace").strip())
+    s = open(SHAPE_RUAS + ".shp", "rb").read()
+    nomes, idx, segs = [], {}, []
+    pos, k = 100, 0
+    while pos < len(s):
+        _, ln = struct.unpack(">ii", s[pos:pos + 8])
+        c = s[pos + 8:pos + 8 + ln * 2]
+        pos += 8 + ln * 2
+        nome = nomes_reg[k]; k += 1
+        if struct.unpack("<i", c[:4])[0] == 0 or not nome:
+            continue
+        npart, npt = struct.unpack("<ii", c[36:44])
+        partes = struct.unpack(f"<{npart}i", c[44:44 + 4 * npart])
+        pts = np.frombuffer(c[44 + 4 * npart:44 + 4 * npart + 16 * npt], "<f8").reshape(-1, 2)
+        if nome not in idx:
+            idx[nome] = len(nomes); nomes.append(nome)
+        for a, b in zip(partes, list(partes[1:]) + [npt]):
+            if b - a >= 2:
+                segs.append((idx[nome], np.column_stack([pts[a:b, 0] * KX, pts[a:b, 1] * KY])))
+    return nomes, segs
+
+
 class Base:
     """Base de ruas (cache_cbl/ruas.js) em metros locais."""
 
-    def __init__(self):
-        s = open(os.path.join(ROOT, "cache_cbl", "ruas.js"), encoding="utf-8").read()
-        d = json.loads(s[s.index("{"):s.rindex("}") + 1])
-        self.nomes = [chave(n) for n in d["n"]]
-        self.nomes_originais = d["n"]
-        self.segs = []
-        for a in d["s"]:
-            y, x = a[1], a[2]
-            pts = [(x / 1e5 * KX, y / 1e5 * KY)]
-            for k in range(3, len(a), 2):
-                y += a[k]; x += a[k + 1]
-                pts.append((x / 1e5 * KX, y / 1e5 * KY))
-            self.segs.append((a[0], np.array(pts)))
+    def __init__(self, shape=None):
+        # padrão: o shape de ruas da operação (mesmas ruas e nomes do fundo dos PDFs);
+        # BASE_RUAS=cbl usa a base antiga (cache_cbl/ruas.js), só para comparação
+        if shape is None:
+            shape = os.environ.get("BASE_RUAS", "shape") != "cbl" and os.path.exists(SHAPE_RUAS + ".shp")
+        if shape:
+            self.nomes_originais, self.segs = ler_shape_ruas()
+            self.nomes = [chave(n) for n in self.nomes_originais]
+        else:
+            s = open(os.path.join(ROOT, "cache_cbl", "ruas.js"), encoding="utf-8").read()
+            d = json.loads(s[s.index("{"):s.rindex("}") + 1])
+            self.nomes = [chave(n) for n in d["n"]]
+            self.nomes_originais = d["n"]
+            self.segs = []
+            for a in d["s"]:
+                y, x = a[1], a[2]
+                pts = [(x / 1e5 * KX, y / 1e5 * KY)]
+                for k in range(3, len(a), 2):
+                    y += a[k]; x += a[k + 1]
+                    pts.append((x / 1e5 * KX, y / 1e5 * KY))
+                self.segs.append((a[0], np.array(pts)))
         por_nome, todos, dono = {}, [], []
         for i, (ni, pts) in enumerate(self.segs):
             por_nome.setdefault(self.nomes[ni], []).append(amostrar(pts, 8.0))
@@ -131,7 +184,8 @@ def linhas_cinza(page):
     am = []
     for d in page.get_drawings():
         c = d.get("color")
-        if not c or abs(c[0] - 0.38) > 0.03 or abs(c[1] - 0.38) > 0.03:
+        # cinza das ruas do fundo: 0,38 (domiciliar/mutirão) ou 0,48 (varrição)
+        if not c or abs(c[0] - c[1]) > 0.01 or abs(c[1] - c[2]) > 0.01 or not (0.35 <= c[0] <= 0.5):
             continue
         for it in d["items"]:
             if it[0] == "l":
@@ -416,6 +470,103 @@ def camada_vermelha(doc, page):
                     or [fitz.Rect(0.4, 0.4, 840.9, 565.1)])[0]
             melhor = (red.astype(np.uint8), rect)
     return melhor
+
+
+# Varrição: as vias atendidas vêm no PDF como traços vetoriais (um traço por via da tabela).
+# Azul = varrição dos dois lados ("AMBOS OS LADOS"); vermelho = só a sarjeta ("SARJETA DA CALÇADA").
+COR_AMBOS = (0.035, 0.227, 0.604)
+COR_SARJETA = (1.0, 0.2, 0.2)
+
+
+def tracos_varricao(page, T):
+    """Traços das vias no mapa (fora da tarja da legenda), já em metros: [(tipo 'a'/'s', pontos)]."""
+    out = []
+    for d in page.get_drawings():
+        c = d.get("color")
+        if d.get("type") != "s" or not c or d["rect"].y0 > LIMITE_MAPA_Y or abs((d.get("width") or 0) - 1.42) > 0.05:
+            continue
+        if max(abs(a - b) for a, b in zip(c, COR_AMBOS)) < 0.02:
+            tipo = "a"
+        elif max(abs(a - b) for a, b in zip(c, COR_SARJETA)) < 0.02:
+            tipo = "s"
+        else:
+            continue
+        pts = []
+        for it in d["items"]:
+            if it[0] == "l":
+                q = [it[1], it[2]]
+            elif it[0] == "c":                       # curva: amostra a Bézier
+                p0, p1, p2, p3 = it[1:5]
+                q = [fitz.Point(*(((1 - t) ** 3) * np.array(p0) + 3 * ((1 - t) ** 2) * t * np.array(p1) +
+                                  3 * (1 - t) * t * t * np.array(p2) + (t ** 3) * np.array(p3))) for t in np.linspace(0, 1, 9)]
+            else:
+                continue
+            for p in q:
+                if not pts or abs(pts[-1][0] - p.x) > 1e-6 or abs(pts[-1][1] - p.y) > 1e-6:
+                    pts.append((p.x, p.y))
+        if len(pts) >= 2:
+            P = np.array(pts)
+            X, Y = p2w(T, P[:, 0], P[:, 1])
+            out.append((tipo, np.column_stack([X, Y])))
+    return out
+
+
+def ligar_tracos(tracos, vias, base):
+    """Qual traço é qual via da tabela: pelo nome da rua embaixo do traço (shape de ruas) e pelas ruas do
+    trecho inicial/final nas pontas. Cada traço é uma via. Devolve {índice da via: índice do traço}."""
+    from scipy.optimize import linear_sum_assignment
+    from mapear_vias import mesma, FIM
+    nome_pt = np.array([base.segs[d][0] for d in base.dono])
+    def nomes_perto(P, r=12.0):
+        S = amostrar(P, 2.0)
+        d = np.gradient(S, axis=0); d = d / np.maximum(np.hypot(d[:, 0], d[:, 1]), 1e-9)[:, None]
+        out = []
+        for k, viz in enumerate(base.arvore.query_ball_point(S, r)):
+            ns = set(nome_pt[j] for j in viz if abs(float(np.dot(d[k], base.dir[j]))) > 0.8)
+            out.append(ns)
+        return out
+    def ref(nome, P):
+        if not nome or chave(nome) in FIM:
+            return None
+        c = P.mean(0)
+        sel = base.arvore.query_ball_point(c, float(np.hypot(*(P - c).T).max()) + 300)
+        ids = set(nome_pt[j] for j in sel)
+        ok = [i for i in ids if mesma(nome, base.nomes_originais[i])]
+        if not ok:
+            return None
+        pts = np.array([base.pts[j] for j in sel if nome_pt[j] in ok])
+        return cKDTree(pts)
+    tipo_via = ["s" if "SARJETA" in (v[3] if len(v) > 3 else "").upper() else "a" for v in vias]
+    nt, nv = len(tracos), len(vias)
+    nota = np.full((nv, nt), -1e6)
+    cache_nomes = [nomes_perto(P) for _, P in tracos]
+    for i, v in enumerate(vias):
+        nome, ini, fim = (list(v) + ["", "", ""])[:3]
+        for k, (tipo, P) in enumerate(tracos):
+            if tipo != tipo_via[i]:
+                continue
+            ns = cache_nomes[k]
+            f_nome = float(np.mean([any(mesma(nome, base.nomes_originais[n]) for n in s) for s in ns])) if ns else 0.0
+            pontas = 0.0
+            ra, rb = ref(ini, P), ref(fim, P)
+            for a, b in ((P[0], P[-1]), (P[-1], P[0])):
+                pa = ra is not None and ra.query(a)[0] < 25
+                pb = rb is not None and rb.query(b)[0] < 25
+                pontas = max(pontas, pa + pb)
+            nota[i, k] = 2.0 * f_nome + 0.5 * pontas
+    linhas, cols = linear_sum_assignment(-nota)
+    res = {}
+    for i, k in zip(linhas, cols):
+        if nota[i, k] > 0:
+            res[i] = k
+    # o que sobrou sem nota (nome e pontas não conferem): se for o único traço e a única via que
+    # faltam daquele tipo, um é o outro (cada traço é exatamente uma via)
+    for tipo in ("a", "s"):
+        sv = [i for i in range(nv) if tipo_via[i] == tipo and i not in res]
+        st = [k for k in range(nt) if tracos[k][0] == tipo and k not in res.values()]
+        if len(sv) == 1 and len(st) == 1:
+            res[sv[0]] = st[0]
+    return res, nota
 
 
 def tracar_grafo(esq):
@@ -1353,6 +1504,9 @@ def kml(nome_doc, setores, op):
               '<kml xmlns="http://www.opengis.net/kml/2.2"><Document>',
               f"<name>{escape(nome_doc)}</name>",
               '<Style id="via"><LineStyle><color>ff2a2ae0</color><width>4</width></LineStyle></Style>',
+              # varrição: as mesmas cores da legenda do PDF
+              '<Style id="ambos"><LineStyle><color>ff9a3a09</color><width>4</width></LineStyle></Style>',
+              '<Style id="sarjeta"><LineStyle><color>ff3333ff</color><width>4</width></LineStyle></Style>',
               '<Style id="area"><LineStyle><color>ffb4783c</color><width>1.5</width></LineStyle>'
               '<PolyStyle><color>66e6b48c</color></PolyStyle></Style>']
     for st in setores:
@@ -1365,12 +1519,18 @@ def kml(nome_doc, setores, op):
             linhas.append(f"<Placemark><name>{nome} (área)</name><description>{desc_txt}</description>"
                           f"<styleUrl>#area</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>{coords}"
                           f"</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>")
-        if st["linhas"]:
+        tipos = st.get("tipos")
+        grupos = ([("ambos", " (ambos os lados)", [L for L, t in zip(st["linhas"], tipos) if t == "a"]),
+                   ("sarjeta", " (sarjeta da calçada)", [L for L, t in zip(st["linhas"], tipos) if t == "s"])]
+                  if tipos else [("via", "", st["linhas"])])
+        for estilo, sufixo, Ls in grupos:
+            if not Ls:
+                continue
             partes = "".join("<LineString><tessellate>1</tessellate><coordinates>" +
                              " ".join(f"{lon},{lat},0" for lat, lon in L) +
-                             "</coordinates></LineString>" for L in st["linhas"])
-            linhas.append(f"<Placemark><name>{nome}</name><description>{desc_txt}</description>"
-                          f"<styleUrl>#via</styleUrl><MultiGeometry>{partes}</MultiGeometry></Placemark>")
+                             "</coordinates></LineString>" for L in Ls)
+            linhas.append(f"<Placemark><name>{nome}{escape(sufixo)}</name><description>{desc_txt}</description>"
+                          f"<styleUrl>#{estilo}</styleUrl><MultiGeometry>{partes}</MultiGeometry></Placemark>")
     linhas.append("</Document></kml>")
     return "\n".join(linhas)
 
@@ -1397,7 +1557,7 @@ def exportar_mymaps():
         for p in D[op]:
             g = geo.get(op, {}).get(p["h"]["SETOR"])
             if g and (g["linhas"] or g["poligonos"]):
-                setores.append({"h": p["h"], "linhas": g["linhas"], "poligonos": g["poligonos"]})
+                setores.append({"h": p["h"], "linhas": g["linhas"], "poligonos": g["poligonos"], "tipos": g.get("tipos")})
         arq = "MyMaps_" + chave(nome_doc).replace(" ", "_").title() + ".kmz"
         salvar_kmz(os.path.join(SAIDA, arq), nome_doc, setores, op)
         print(arq, len(setores), "setores", os.path.getsize(os.path.join(SAIDA, arq)) // 1024, "KB")
@@ -1414,6 +1574,7 @@ def main():
     s = open(os.path.join(SITE, "dados.js"), encoding="utf-8").read()
     D = json.loads(s[len("window.DADOS = "):-2])
     base = Base()
+    base_shape = None
     os.makedirs(SAIDA, exist_ok=True)
     geo_todos = {}
     rel = []
@@ -1444,8 +1605,20 @@ def main():
                 rel.append([op, setor, f"{T[4]:.0%}", f"{T[3]:.0%}", "", 0, "não georreferenciado (nomes não conferem)"])
                 print(op, setor, f"nomes={T[4]:.0%} NAO CONFERE", flush=True)
                 continue
-            camada = camada_vermelha(doc, page)
-            linhas, polys, cob = extrair(os.path.join(SITE, p["img"]), T, base, camada)
+            vias_exatas = None
+            if op == "varricao":
+                # traços vetoriais do próprio PDF: o desenho é exatamente o do mapa
+                tracos = tracos_varricao(page, T)
+                if base_shape is None:
+                    base_shape = Base(shape=True)
+                lig, _ = ligar_tracos(tracos, p.get("vias") or [], base_shape)
+                linhas = [P for _, P in tracos]
+                tipos = [t for t, _ in tracos]
+                polys, cob = [], 1.0
+                vias_exatas = {str(i): [[latlon(x, y) for x, y in tracos[k][1]]] for i, k in sorted(lig.items())}
+            else:
+                camada = camada_vermelha(doc, page)
+                linhas, polys, cob = extrair(os.path.join(SITE, p["img"]), T, base, camada)
             ll_linhas = [[latlon(x, y) for x, y in L] for L in linhas]
             ll_polys = [[latlon(x, y) for x, y in P] for P in polys]
             todos = [q for L in linhas for q in L] + [q for P in polys for q in P]
@@ -1460,6 +1633,10 @@ def main():
             setores.append(st)
             geo_todos[op][setor] = {"c": centro, "z": z, "linhas": ll_linhas, "poligonos": ll_polys,
                                     "t": [round(float(v), 6) for v in np.asarray(T[6]).ravel()] + [round(T[5], 1)]}   # encaixe afim (conferência)
+            if vias_exatas is not None:
+                geo_todos[op][setor]["tipos"] = tipos            # 'a' ambos os lados / 's' sarjeta
+                geo_todos[op][setor]["vias"] = vias_exatas       # traço de cada via da tabela
+                print(op, setor, f"vias ligadas {len(vias_exatas)}/{len(p.get('vias') or [])}", flush=True)
             p["geo"] = {"c": centro, "z": z} if centro else None
             situ = "ok" if (T[4] >= 0.8 or T[5] <= 4) else "conferir"
             rel.append([op, setor, f"{T[4]:.0%}", f"{T[3]:.0%}", f"{T[5]:.1f} m", len(ll_linhas), situ])

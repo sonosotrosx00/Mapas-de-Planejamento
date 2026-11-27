@@ -383,6 +383,11 @@ def main():
             G = geo.get(op, {}).get(st)
             if not G or "t" not in G:
                 continue
+            if "tipos" in G:
+                # varrição: cada via já tem o seu traço exato, tirado do próprio PDF (gerar_geo.py)
+                n = len(p.get("vias") or [])
+                tot += n; achadas += len(G.get("vias") or {})
+                continue
             r = mapear_setor(base, doc[pg], G, p.get("vias") or [])
             G["vias"] = r
             if so and os.environ.get("MV_SAIDA"):            # teste: guarda à parte

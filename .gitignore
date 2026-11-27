@@ -8,3 +8,11 @@ __pycache__/
 
 # páginas de exemplo (não publicar)
 site/_exemplos.html
+
+# shape de ruas da operação (90 MB): fica só no computador; o site usa o site/geo/busca.json gerado dele
+v3_Mapa_Belem_v06_10_2026/
+# planilha de dimensionamento (não é usada pelo site)
+Planilha Varricao.xlsx
+# arquivos temporários do Excel e relatório de geração parcial
+~$*
+mymaps_pdf/relatorio_parcial.csv

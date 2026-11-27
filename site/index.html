@@ -272,6 +272,10 @@
   .mapa-gps .vb.on { background: #1b75bc; }
   .mapa-gps .vb.so-ic { padding: 0; }
   #mapaGpsCaixa { flex: 1; background: #e9edf2; min-height: 0; }
+  .mapa-gps .gps-legenda { position: absolute; left: 10px; bottom: 26px; z-index: 1000; background: #fff; color: #1b2a3a; border-radius: 10px;
+    padding: 6px 10px; font-size: 12px; font-weight: 600; box-shadow: 0 2px 8px rgba(0,0,0,.25); display: flex; flex-direction: column; gap: 3px; }
+  .mapa-gps .gps-legenda[hidden] { display: none; }
+  .mapa-gps .gps-legenda i { display: inline-block; width: 18px; height: 4px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
   #mapaGpsCaixa.medindo { cursor: crosshair; }
   .mapa-gps .barra .nome small { display: block; font-weight: 500; font-size: 12px; opacity: .8; }
   .mapa-gps .fer { position: absolute; right: 10px; top: calc(env(safe-area-inset-top) + 70px); display: grid; gap: 8px; z-index: 600; }
@@ -325,6 +329,36 @@
   /* Visão geral, bairros, atalhos da tela inicial */
   .atalhos-home { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
   .atalhos-home .op { height: 84px; padding: 0 14px; gap: 12px; }
+  .atalhos-home .end-atalho { grid-column: 1 / -1; }
+  /* Consulta por endereço */
+  .end-form { position: relative; }
+  .end-acoes { display: flex; gap: 10px; flex-wrap: wrap; margin: 8px 0 6px; }
+  .end-acoes .btn { flex: 1 1 auto; justify-content: center; }
+  .end-sugestoes { position: absolute; left: 0; right: 0; top: 50px; z-index: 1200; background: var(--cartao); border: 1px solid var(--linha);
+    border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.18); overflow: hidden; max-height: 60vh; overflow-y: auto; }
+  .end-sugestoes button { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--linha); background: none;
+    color: var(--texto); padding: 10px 14px; cursor: pointer; font: inherit; }
+  .end-sugestoes button small { display: block; color: var(--suave); font-size: 12px; }
+  .end-sugestoes button:hover { background: var(--cartao-2); }
+  .end-grade { display: grid; gap: 14px; }
+  .end-mapa { height: 46vh; }
+  .end-res { background: var(--cartao); border: 1px solid var(--linha); border-radius: 14px; padding: 14px; }
+  .end-cab h3 { margin: 0 0 4px; font-size: 16px; color: var(--titulo); }
+  .end-cab p { margin: 0 0 8px; }
+  .end-cab small { color: var(--suave); }
+  .end-serv { border-top: 1px solid var(--linha); padding-top: 10px; margin-top: 10px; }
+  .end-serv-cab { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--titulo); margin-bottom: 6px; }
+  .end-serv-cab .ic { width: 32px; height: 32px; border-radius: 9px; background: var(--verde-claro); color: var(--verde); display: flex; align-items: center; justify-content: center; }
+  .end-tab { width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 8px; }
+  .end-tab th { text-align: left; color: var(--suave); font-weight: 600; width: 42%; padding: 3px 6px 3px 0; vertical-align: top; }
+  .end-tab td { padding: 3px 0; }
+  .end-abrir { margin-bottom: 8px; }
+  .end-serv .vazio { padding: 4px 0 6px; }
+  .end-data { margin-top: 10px; }
+  @media (min-width: 900px) {
+    .end-grade.com-res { grid-template-columns: 1.4fr 1fr; align-items: start; }
+    .end-mapa { height: calc(100vh - 300px); min-height: 420px; }
+  }
   .atalhos-home .op .ic { width: 44px; height: 44px; flex-basis: 44px; border-radius: 12px; }
   .atalhos-home .op .nome { font-size: 15px; white-space: nowrap; }
   .vg-mapa { position: relative; height: 52vh; min-height: 300px; border-radius: 14px; overflow: hidden; border: 1px solid var(--linha); background: #e9edf2; }
@@ -553,6 +587,7 @@
     <div><small>Régua</small><b id="reguaTotal">—</b><span id="reguaTexto"></span></div>
     <button id="reguaDesfazer">Desfazer</button><button id="reguaLimpar">Limpar</button><button id="reguaFechar" aria-label="Fechar régua">✕</button>
   </div>
+  <div class="gps-legenda" id="mapaGpsLegenda" hidden><span><i style="background:#093a9a"></i>Ambos os lados</span><span><i style="background:#ff3333"></i>Sarjeta da calçada</span></div>
   <div class="via-faixa" id="viaFaixa" hidden><span id="viaNome"></span><button id="viaTodas">Ver todas</button></div>
   <div class="dica-mapa" id="mapaGpsDica" hidden></div>
   <div class="sv-painel" id="svPainel" hidden>
@@ -604,7 +639,7 @@
       campos: ["PLANO", "SETOR", "FREQUÊNCIA", "DIAS DE SERVIÇO", "TURNO", "HORÁRIO"] },
     { id: "mutirao", nome: "Mutirão", icone: "ferramentas", porArea: true,
       campos: ["PLANO", "SETOR", "ÁREA", "EQUIPE", "FREQUÊNCIA", "SEMANA DE EXECUÇÃO", "TURNO", "HORÁRIO"] },
-    { id: "varricao", nome: "Varrição", icone: "vassoura",
+    { id: "varricao", nome: "Varrição", icone: "vassoura", areaOpcional: true,
       campos: ["PLANO", "SETOR", "FREQUÊNCIA", "DIAS DE SERVIÇO", "TURNO", "HORÁRIO"] }
   ];
   // Google My Maps: depois de importar os arquivos de mymaps_pdf/ no My Maps,
@@ -632,6 +667,9 @@
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
     });
   }
+  // varrição: coluna "LADO" da tabela (escrita como na legenda do PDF)
+  function temLado(p) { return p.vias.some(function (v) { return v[3]; }); }
+  function lado(v) { return /sarjeta/i.test(v[3] || "") ? "Sarjeta da calçada" : (v[3] ? "Ambos os lados" : ""); }
   function norm(s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim(); }
   function capital(s) {
     return String(s || "").toLowerCase().replace(/(^|\s)(\S+)/g, function (m, esp, pal) {
@@ -682,8 +720,19 @@
   }
 
   // Interpreta a busca: "semana 2", "área 3", "equipe 5", dias, turnos, horários ("18h", "18:00"), ruas e setores.
+  // CEP na busca das listas: vira o nome da rua (ViaCEP), sem o tipo ("Avenida", "Travessa"...)
+  var CEPS = {};
+  function ruaDoCep(cep, depois) {
+    if (CEPS[cep] !== undefined) return;
+    CEPS[cep] = null;
+    fetch("https://viacep.com.br/ws/" + cep + "/json/").then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }).then(function (x) {
+      CEPS[cep] = x && !x.erro && x.logradouro ? norm(x.logradouro).replace(/^(rua|avenida|travessa|passagem|alameda|vila|estrada|rodovia|conjunto|praca|largo)\s+/, "") : "";
+      if (depois) depois();
+    });
+  }
   function interpretar(q) {
     q = norm(q);
+    q = q.replace(/\b(\d{5})-?(\d{3})\b/g, function (m, a, b) { return " " + (CEPS[a + b] || m) + " "; });
     var f = { semana: null, area: null, equipe: null, dias: [], turnos: [], horas: [], resto: "" };
     q = q.replace(/\bsemana\s*(\d+)/g, function (_, n) { f.semana = String(+n); return " "; });
     q = q.replace(/\barea\s*(\d+)/g, function (_, n) { f.area = String(+n); return " "; });
@@ -839,8 +888,8 @@
       });
       doc.autoTable({
         startY: doc.lastAutoTable.finalY + 6, theme: "striped",
-        head: [["#", "Via atendida", "Trecho inicial", "Trecho final"]],
-        body: p.vias.map(function (v, i) { return [i + 1, v[0], v[1], v[2]]; }),
+        head: [["#", "Via atendida", "Trecho inicial", "Trecho final"].concat(temLado(p) ? ["Lado"] : [])],
+        body: p.vias.map(function (v, i) { return [i + 1, v[0], v[1], v[2]].concat(temLado(p) ? [lado(v)] : []); }),
         styles: { fontSize: 9, cellPadding: 1.8 }, headStyles: { fillColor: [95, 158, 0] },
         columnStyles: { 0: { cellWidth: 9, halign: "right" } }, margin: { left: 12, right: 12 }
       });
@@ -857,7 +906,8 @@
         var tit = o.nome + " — Setor " + p.h.SETOR;
         var info = linhasInfo(o, p).map(function (l) { return "<tr><th>" + esc(l[0]) + "</th><td>" + esc(l[1]) + "</td></tr>"; }).join("");
         var vias = p.vias.map(function (v, i) {
-          return "<tr><td>" + (i + 1) + "</td><td><b>" + esc(v[0]) + "</b></td><td>" + esc(v[1]) + "</td><td>" + esc(v[2]) + "</td></tr>";
+          return "<tr><td>" + (i + 1) + "</td><td><b>" + esc(v[0]) + "</b></td><td>" + esc(v[1]) + "</td><td>" + esc(v[2]) + "</td>" +
+            (temLado(p) ? "<td>" + esc(lado(v)) + "</td>" : "") + "</tr>";
         }).join("");
         var css =
           "body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#1b2533;background:#f3f5f8}" +
@@ -877,7 +927,7 @@
           '<p class="dica">Toque no mapa para abrir em tamanho real e ampliar.</p>' +
           '<h2>Informações</h2><table class="info">' + info + "</table>" +
           "<h2>Vias atendidas (" + p.vias.length + ")</h2>" +
-          '<table class="vias"><thead><tr><th>#</th><th>Via atendida</th><th>Trecho inicial</th><th>Trecho final</th></tr></thead><tbody>' + vias + "</tbody></table>" +
+          '<table class="vias"><thead><tr><th>#</th><th>Via atendida</th><th>Trecho inicial</th><th>Trecho final</th>' + (temLado(p) ? "<th>Lado</th>" : "") + '</tr></thead><tbody>' + vias + "</tbody></table>" +
           "</main></body></html>";
         salvarBlob(new Blob([html], { type: "text/html" }), nomeArquivo(o, p, "html"));
       }).catch(falhou).then(function () { ocupado(botao, false); });
@@ -959,6 +1009,7 @@
         (n ? svg("seta", 24).replace("<svg", '<svg class="seta"') : "") + '</button>';
     });
     h += '</div><div class="atalhos-home">' +
+      '<button class="op end-atalho" data-ir="#/endereco"><span class="ic">' + svg("lupa", 26) + '</span><span><span class="nome">Consulta por endereço</span><span class="qtd">Coleta domiciliar</span></span></button>' +
       '<button class="op" data-ir="#/visao-geral"><span class="ic">' + svg("mapa", 26) + '</span><span><span class="nome">Visão geral</span><span class="qtd">10 áreas</span></span></button>' +
       '<button class="op" data-ir="#/bairros"><span class="ic">' + svg("local", 26) + '</span><span><span class="nome">Bairros</span><span class="qtd">Consulta</span></span></button>';
     h += '</div></section>';
@@ -986,8 +1037,8 @@
     if (p && agrupa(o)) estado.areasAbertas[id + areaLista(o, p)] = true;
 
     var dica = o.porArea
-      ? "Busque por rua, setor, área, semana, turno, horário ou dia."
-      : "Busque por rua, setor, dia, turno ou horário.";
+      ? "Busque por rua, CEP, setor, área, semana, turno, horário ou dia."
+      : "Busque por rua, CEP, setor, dia, turno ou horário.";
     app.innerHTML =
       '<div class="layout' + (p ? " com-detalhe" : "") + '">' +
         '<div class="col-lista">' +
@@ -1002,7 +1053,11 @@
       '</div>';
 
     var busca = document.getElementById("busca");
-    busca.oninput = function () { estado.busca[id] = busca.value; estado.aqui = null; desenharLista(o, setor); desenharExtras(o, setor); };
+    busca.oninput = function () {
+      estado.busca[id] = busca.value; estado.aqui = null; desenharLista(o, setor); desenharExtras(o, setor);
+      var cep = /\b(\d{5})-?(\d{3})\b/.exec(busca.value);
+      if (cep) ruaDoCep(cep[1] + cep[2], function () { if (busca.isConnected) { desenharLista(o, setor); desenharExtras(o, setor); } });
+    };
     busca.onkeydown = function (e) {
       if (e.key !== "Enter") return;
       var itens = document.querySelectorAll("#lista .item");
@@ -1157,7 +1212,8 @@
 
     var linhas = p.vias.map(function (v, i) {
       var verVia = EXTRAS.viasNoMapa && EXTRAS.mapaGps && p.geo ? '<td class="acao"><button class="ver-via" data-via="' + i + '" hidden>' + svg("gps") + 'Mapa</button></td>' : "";
-      return '<tr' + (marcadas.indexOf(i) >= 0 ? ' class="marcada"' : "") + '><td>' + esc(v[0]) + '</td><td data-r="Trecho inicial">' + esc(v[1]) + '</td><td data-r="Trecho final">' + esc(v[2]) + '</td>' + verVia + '</tr>';
+      return '<tr' + (marcadas.indexOf(i) >= 0 ? ' class="marcada"' : "") + '><td>' + esc(v[0]) + '</td><td data-r="Trecho inicial">' + esc(v[1]) + '</td><td data-r="Trecho final">' + esc(v[2]) + '</td>' +
+        (temLado(p) ? '<td data-r="Lado">' + esc(lado(v)) + '</td>' : "") + verVia + '</tr>';
     }).join("");
 
     el.innerHTML =
@@ -1177,7 +1233,7 @@
         '</div>' +
       '</section>' +
       '<section class="bloco"><h3>Vias atendidas (' + p.vias.length + ')</h3>' +
-        '<table class="vias"><thead><tr><th>Via atendida</th><th>Trecho inicial</th><th>Trecho final</th>' + (EXTRAS.viasNoMapa && EXTRAS.mapaGps && p.geo ? "<th></th>" : "") + '</tr></thead><tbody>' + linhas + '</tbody></table>' +
+        '<table class="vias"><thead><tr><th>Via atendida</th><th>Trecho inicial</th><th>Trecho final</th>' + (temLado(p) ? "<th>Lado</th>" : "") + (EXTRAS.viasNoMapa && EXTRAS.mapaGps && p.geo ? "<th></th>" : "") + '</tr></thead><tbody>' + linhas + '</tbody></table>' +
       '</section>';
 
     var abrir = function () { abrirVisor(o, p, "Setor " + h.SETOR, base); };
@@ -1230,6 +1286,7 @@
     if (!partes.length) telaInicio();
     else if (partes[0] === "visao-geral") telaVisaoGeral();
     else if (partes[0] === "bairros") telaBairros();
+    else if (partes[0] === "endereco") telaEndereco();
     else if (partes[0] === "bairro") telaBairro(partes[1]);
     else telaOperacao(partes[0], partes[1]);
     var opT = partes.length ? acharOp(partes[0]) : null;
@@ -1369,6 +1426,11 @@
   function carregarGeo(op) {
     if (!geoCache[op]) geoCache[op] = fetch("geo/" + op + ".json").then(function (r) { if (!r.ok) throw 0; return r.json(); });
     return geoCache[op];
+  }
+  // fundo dos mapas: OpenStreetMap (gratuito; pede o crédito na tela e uso moderado)
+  function fundoRuas(L) {
+    return L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+      { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' });
   }
   var leafletPronto = null;
   function carregarLeaflet() {
@@ -1678,18 +1740,20 @@
 
   // destaca no mapa uma via da tabela (ou volta a mostrar todas)
   // acende no mapa o trecho exato da via (entre o trecho inicial e o final) e apaga o resto
+  // cor da linha: varrição como na legenda do PDF (azul = ambos os lados, vermelho = sarjeta); demais, vermelho
+  function corTraco(g, i) { return g && g.t ? (g.t[i] === "s" ? "#ff3333" : "#093a9a") : "#e02a2a"; }
   function destacarVia(via, idx) {
     var L = window.L, sel = [];
     if (mg.realce) { mg.mapa.removeLayer(mg.realce); mg.realce = null; }
     var trecho = via != null && idx != null && mg.g && mg.g.v ? mg.g.v[idx] : null;
     (mg.tracos || []).forEach(function (t) {
       var on = !via || (!trecho && mesmaVia(via, t.nome));
-      t.camada.setStyle(via ? (on ? { color: "#e02a2a", weight: 8, opacity: 1 } : { color: "#e02a2a", weight: 4, opacity: .25 }) : { color: "#e02a2a", weight: 5, opacity: .9 });
+      t.camada.setStyle(via ? (on ? { color: t.cor, weight: 8, opacity: 1 } : { color: t.cor, weight: 4, opacity: .25 }) : { color: t.cor, weight: 5, opacity: .9 });
       if (on && via) { sel.push(t.camada); t.camada.bringToFront(); }
     });
     if (trecho) {
       mg.realce = L.layerGroup(trecho.map(function (Ls) {
-        return L.polyline(Ls, { color: "#e02a2a", weight: 9, opacity: 1, interactive: false });
+        return L.polyline(Ls, { color: mg.corVia || "#e02a2a", weight: 9, opacity: 1, interactive: false });
       })).addTo(mg.mapa);
       mg.realce.eachLayer(function (c) { sel.push(c); });
     }
@@ -1716,10 +1780,13 @@
     Promise.all([carregarLeaflet(), carregarGeo(o.id)]).then(function (r) {
       var L = window.L, g = r[1][p.h.SETOR];
       mg.g = g;
+      mg.corVia = g && g.t && idx != null && p.vias[idx] ? (/sarjeta/i.test(p.vias[idx][3] || "") ? "#ff3333" : "#093a9a") : null;
+      var leg = document.getElementById("mapaGpsLegenda");
+      if (leg) leg.hidden = !(g && g.t);
       if (mg.realce) { mg.mapa && mg.mapa.removeLayer(mg.realce); mg.realce = null; }
       if (!mg.mapa) {
         mg.mapa = L.map("mapaGpsCaixa", { zoomControl: true, attributionControl: true }).setView([-1.40, -48.45], 12);
-        mg.ruas = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, maxNativeZoom: 19, attribution: "Mapa base © Esri" });
+        mg.ruas = fundoRuas(L);
         mg.sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, maxNativeZoom: 19, attribution: "Imagem © Esri" });
         mg.ruas.addTo(mg.mapa);
         mg.camadas = L.layerGroup().addTo(mg.mapa);
@@ -1738,13 +1805,14 @@
       (g.p || []).forEach(function (P) { grupo.push(L.polygon(P, { color: "#3c78b4", weight: 1.5, fillColor: "#8cb4e6", fillOpacity: .35, interactive: false }).addTo(mg.camadas)); });
       (g.l || []).forEach(function (Ls, i) {
         var nome = (g.n || [])[i] || "";
-        var c = L.polyline(Ls, { color: "#e02a2a", weight: 5, opacity: .9 }).addTo(mg.camadas);
+        var cor = corTraco(g, i);
+        var c = L.polyline(Ls, { color: cor, weight: 5, opacity: .9 }).addTo(mg.camadas);
         c.on("click", function (e) {
           if (mg.modo) return;                 // régua ou Street View ligados: o toque é da ferramenta
           L.DomEvent.stopPropagation(e);
           L.popup().setLatLng(e.latlng).setContent("<b>" + esc(nome || "Via marcada") + "</b>").openOn(mg.mapa);
         });
-        mg.tracos.push({ camada: c, nome: nome });
+        mg.tracos.push({ camada: c, nome: nome, cor: cor });
         grupo.push(c);
       });
       document.getElementById("mapaGpsKm").hidden = true;   // extensão calculada do desenho: não é dado do PDF
@@ -1889,8 +1957,7 @@
     document.getElementById("vgAviso").hidden = true;
     if (vg.mapa) { vg.mapa.remove(); vg.mapa = null; }
     var mapa = vg.mapa = L.map(el, { preferCanvas: true, zoomControl: true }).setView([-1.40, -48.45], 11);
-    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
-      { maxZoom: 19, attribution: "Mapa base © Esri" }).addTo(mapa);
+    fundoRuas(L).addTo(mapa);
     var o = acharOp(vg.servico), tudo = [];
     vg.camadas = {}; vg.cores = {}; vg.limites = {}; vg.areas = areas;
     planos(o.id).forEach(function (p) {
@@ -2037,6 +2104,529 @@
     });
     return idx;
   }
+  // serviços mostrados na consulta por endereço (por enquanto só a coleta domiciliar, que é o que o
+  // morador procura; mutirão e varrição podem voltar acrescentando "mutirao" e "varricao" aqui)
+  var SERVICOS_CONSULTA = ["domiciliar"];
+  function opsConsulta() { return OPERACOES.filter(function (o) { return SERVICOS_CONSULTA.indexOf(o.id) >= 0; }); }
+  /* ---------- Consulta por endereço ----------
+     A pessoa digita "rua, número" (ou usa a localização / toca no mapa) e vê, em cada serviço
+     (coleta domiciliar, mutirão e varrição), o setor que passa naquele ponto da rua.
+     - Ruas: o shape de ruas da operação (geo/busca.json, feito pelo gerar_busca.py), no próprio site.
+     - Número: em Belém a numeração conta os metros desde o começo da rua; a ViaCEP (Correios, gratuita)
+       diz a faixa de números e o bairro de cada trecho, o que mostra onde a rua começa.
+     - Setores: o desenho de cada setor (geo/<serviço>.json), só a via que corre ao longo da mesma rua. */
+  var buscaPronta = null;
+  function carregarBusca() {
+    if (!buscaPronta) buscaPronta = fetch("geo/busca.json").then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(prepararBusca);
+    return buscaPronta;
+  }
+  var PALAVRAS_LIGA = { de: 1, da: 1, do: 1, dos: 1, das: 1, e: 1 };
+  var ABREV = { av: "avenida", avn: "avenida", tv: "travessa", trav: "travessa", tr: "travessa", r: "rua", pass: "passagem", psg: "passagem",
+    pas: "passagem", al: "alameda", alam: "alameda", v: "vila", vl: "vila", est: "estrada", estr: "estrada", rod: "rodovia", cj: "conjunto",
+    dr: "doutor", dra: "doutora", cel: "coronel", gen: "general", gal: "general", pres: "presidente", eng: "engenheiro", prof: "professor",
+    profa: "professora", sto: "santo", sta: "santa", sr: "senhor", sra: "senhora", n: "nossa", nsa: "nossa", gov: "governador",
+    cons: "conselheiro", mal: "marechal", alm: "almirante", cap: "capitao", ten: "tenente", sen: "senador", dep: "deputado" };
+  var TIPOS_RUA = { rua: 1, avenida: 1, travessa: 1, passagem: 1, alameda: 1, vila: 1, estrada: 1, rodovia: 1, conjunto: 1, beco: 1, viela: 1, quadra: 1, praca: 1, largo: 1, ramal: 1 };
+  var NUM_EXT = { um: 1, uma: 1, primeiro: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10,
+    onze: 11, doze: 12, treze: 13, quatorze: 14, catorze: 14, quinze: 15, dezesseis: 16, dezessete: 17, dezoito: 18, dezenove: 19,
+    vinte: 20, trinta: 30 };
+  function termos(s) {
+    s = norm(s).replace(/\b(vinte|trinta) e (um|dois|tres|quatro|cinco|seis|sete|oito|nove)\b/g, function (_, a, b) { return String(NUM_EXT[a] + NUM_EXT[b]); });
+    s = s.replace(/\b[a-z]+\b/g, function (w) { return NUM_EXT[w] != null && w !== "um" && w !== "uma" ? String(NUM_EXT[w]) : w; });
+    s = String(s || "").replace(/\bsr\.?\s*ª/gi, "senhora").replace(/\bsr\.?\s*a\b/gi, "senhora").replace(/\bn\.?\s*s\.?\s*ra\b/gi, "nossa senhora");
+    return norm(s).replace(/[^a-z0-9 ]+/g, " ").split(" ").filter(Boolean).map(function (t) { return ABREV[t] || t; });
+  }
+  function bairroChave(s) { return norm(String(s || "").replace(/\(.*?\)/g, "")).replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim(); }
+  function mesmoBairro(a, b) {
+    if (!a || !b) return false;
+    var x = bairroChave(a), y = bairroChave(b);
+    var px = (norm(a).match(/\((.*)\)/) || [])[1], py = (norm(b).match(/\((.*)\)/) || [])[1];
+    return x === y || (px && bairroChave(px) === y) || (py && bairroChave(py) === x);
+  }
+  function emPoligono(lat, lon, anel) {
+    var d = false;
+    for (var i = 0, j = anel.length - 1; i < anel.length; j = i++) {
+      var yi = anel[i][0], xi = anel[i][1], yj = anel[j][0], xj = anel[j][1];
+      if ((yi > lat) !== (yj > lat) && lon < (xj - xi) * (lat - yi) / (yj - yi) + xi) d = !d;
+    }
+    return d;
+  }
+  function prepararBusca(d) {
+    var B = { ruas: [], bairros: d.bairros, grade: {}, coleta: d.coleta || [] };
+    d.ruas.forEach(function (r) {
+      var nome = r[0], Ls = r[1];
+      // mesma rua em lugares diferentes da cidade (ex.: várias "Passagem Perpétuo Socorro"): separa em ruas
+      var grupo = Ls.map(function (_, i) { return i; });
+      function raiz(i) { while (grupo[i] !== i) i = grupo[i] = grupo[grupo[i]]; return i; }
+      for (var i = 0; i < Ls.length; i++) for (var j = i + 1; j < Ls.length; j++) {
+        if (raiz(i) === raiz(j)) continue;
+        var a = Ls[i], b = Ls[j], perto = false;
+        [a[0], a[a.length - 1]].forEach(function (p) { [b[0], b[b.length - 1]].forEach(function (q) { if (metros(p, q) < 40) perto = true; }); });
+        if (perto) grupo[raiz(i)] = raiz(j);
+      }
+      var comps = {};
+      Ls.forEach(function (L, i) { (comps[raiz(i)] = comps[raiz(i)] || []).push(L); });
+      var t = termos(nome), tipo = TIPOS_RUA[t[0]] ? t[0] : "", pal = t.filter(function (x, k) { return !(k === 0 && tipo) && !PALAVRAS_LIGA[x]; });
+      Object.keys(comps).forEach(function (k) {
+        var rua = { nome: nome, tipo: tipo, pal: pal, q: t.slice(tipo ? 1 : 0).join(" "), Ls: comps[k], id: B.ruas.length };
+        B.ruas.push(rua);
+        rua.Ls.forEach(function (L) { L.forEach(function (p) { var c = Math.floor(p[0] / 0.002) + ":" + Math.floor(p[1] / 0.002); (B.grade[c] = B.grade[c] || {})[rua.id] = 1; }); });
+      });
+    });
+    return B;
+  }
+  function bairroDoPonto(B, p) {
+    for (var i = 0; i < B.bairros.length; i++) {
+      var polys = B.bairros[i][1];
+      for (var k = 0; k < polys.length; k++) {
+        if (emPoligono(p[0], p[1], polys[k][0]) && !polys[k].slice(1).some(function (b) { return emPoligono(p[0], p[1], b); })) return B.bairros[i][0];
+      }
+    }
+    return "";
+  }
+  function bairrosDaRua(B, rua) {
+    if (rua.bairros) return rua.bairros;
+    var cont = {};
+    rua.Ls.forEach(function (L) { L.forEach(function (p) { var b = bairroDoPonto(B, p); if (b) cont[b] = (cont[b] || 0) + 1; }); });
+    rua.bairros = Object.keys(cont).sort(function (a, b) { return cont[b] - cont[a]; });
+    return rua.bairros;
+  }
+  // "rua, número": o número só conta depois de vírgula ou "nº" (há ruas com número no nome: "Alameda 7")
+  function lerEndereco(txt) {
+    var m = /^(.*?)(?:,|\bn[º°o.]?\s)\s*(?:n[º°o.]?\s*)?(\d+)\D*$/i.exec(String(txt || "").trim());
+    return m ? { rua: m[1].trim(), num: +m[2] } : { rua: String(txt || "").trim(), num: null };
+  }
+  function acharRuas(B, texto) {
+    var t = termos(texto), tipo = TIPOS_RUA[t[0]] ? t[0] : "";
+    var q = t.filter(function (x, k) { return !(k === 0 && tipo) && !PALAVRAS_LIGA[x]; });
+    if (!q.length) return [];
+    var res = [];
+    B.ruas.forEach(function (r) {
+      var ok = q.every(function (w) { return r.pal.some(function (p) { return p === w || (w.length >= 2 && p.indexOf(w) === 0); }); });
+      if (!ok) return;
+      var nota = (tipo && r.tipo === tipo ? 3 : 0) - (r.pal.length - q.length) * 0.5 +
+        q.filter(function (w) { return r.pal.indexOf(w) >= 0; }).length;
+      res.push({ r: r, nota: nota });
+    });
+    res.sort(function (a, b) { return b.nota - a.nota || a.r.nome.localeCompare(b.r.nome); });
+    return res.map(function (x) { x.r._nota = x.nota; return x.r; });
+  }
+  // faixa de números do CEP ("até 1097/1098", "de 1099/1100 a 1303/1304", "de 4219/4220 ao fim", "2927")
+  function faixaCep(c) {
+    var t = norm(c || ""), m;
+    if ((m = /^ate (\d+)(?:\/(\d+))?/.exec(t))) return [0, Math.max(+m[1], +(m[2] || 0))];
+    if ((m = /^de (\d+)(?:\/\d+)? ao fim/.exec(t))) return [+m[1], Infinity];
+    if ((m = /^de (\d+)(?:\/\d+)? a (\d+)(?:\/(\d+))?/.exec(t))) return [+m[1], Math.max(+m[2], +(m[3] || 0))];
+    if ((m = /^(\d+)$/.exec(t))) return [+m[1], +m[1]];
+    return null;
+  }
+  var cepCache = {};
+  function consultarCep(rua) {
+    var nome = rua.q;                                // nome sem o tipo, com "de/do/da" (a ViaCEP procura o texto seguido)
+    if (!nome || nome.length < 3) return Promise.resolve([]);
+    if (!cepCache[nome]) cepCache[nome] = fetch("https://viacep.com.br/ws/PA/Belem/" + encodeURIComponent(nome) + "/json/")
+      .then(function (r) { return r.ok ? r.json() : []; }).then(function (l) { return Array.isArray(l) ? l : []; }).catch(function () { return []; });
+    return cepCache[nome].then(function (l) {
+      return l.filter(function (x) {
+        var t = termos(x.logradouro), tipo = TIPOS_RUA[t[0]] ? t[0] : "";
+        return (!tipo || !rua.tipo || tipo === rua.tipo) && nomesIguais(x.logradouro, rua.nome);
+      });
+    });
+  }
+  function nomesIguais(a, b) {
+    function pal(x) { var t = termos(x); return t.filter(function (w, k) { return !(k === 0 && TIPOS_RUA[w]) && !PALAVRAS_LIGA[w]; }); }
+    var A = pal(a), Bp = pal(b);
+    if (!A.length || !Bp.length) return false;
+    var comum = A.filter(function (w) { return Bp.indexOf(w) >= 0; }).length;
+    return comum / (A.length + Bp.length - comum) >= 0.75;
+  }
+  // a rua como rede de pontos (a cada ~15 m), ligando os pedaços que se encostam (pistas, ramais)
+  function redeDaRua(rua) {
+    if (rua.rede) return rua.rede;
+    var nos = [], viz = [];
+    rua.Ls.forEach(function (L) {
+      var ant = -1;
+      for (var i = 1; i < L.length; i++) {
+        var a = L[i - 1], b = L[i], n = Math.max(1, Math.ceil(metros(a, b) / 15));
+        for (var k = (i === 1 ? 0 : 1); k <= n; k++) {
+          var t = k / n, q = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+          nos.push(q); viz.push([]);
+          var id = nos.length - 1;
+          if (ant >= 0) { viz[id].push(ant); viz[ant].push(id); }
+          ant = id;
+        }
+      }
+    });
+    for (var i = 0; i < nos.length; i++) for (var j = i + 1; j < nos.length; j++) {
+      if (viz[i].indexOf(j) < 0 && metros(nos[i], nos[j]) < 15) { viz[i].push(j); viz[j].push(i); }
+    }
+    rua.rede = { nos: nos, viz: viz };
+    return rua.rede;
+  }
+  function distancias(rede, origem) {
+    var n = rede.nos.length, d = new Array(n).fill(Infinity), feito = new Array(n).fill(false);
+    d[origem] = 0;
+    for (var it = 0; it < n; it++) {
+      var u = -1;
+      for (var i = 0; i < n; i++) if (!feito[i] && (u < 0 || d[i] < d[u])) u = i;
+      if (u < 0 || d[u] === Infinity) break;
+      feito[u] = true;
+      rede.viz[u].forEach(function (v) { var x = d[u] + metros(rede.nos[u], rede.nos[v]); if (x < d[v]) d[v] = x; });
+    }
+    return d;
+  }
+  // onde fica o número na rua: metros desde o começo (numeração de Belém); o começo é a ponta da rua
+  // no bairro da primeira faixa de números do CEP (a mais longe do bairro da última faixa)
+  function localizarNumero(B, rua, num, ceps) {
+    var rede = redeDaRua(rua), bairro = rede.nos.map(function (q) { return bairroDoPonto(B, q); });
+    var faixas = ceps.map(function (x) { return { f: faixaCep(x.complemento), b: x.bairro, cep: x.cep }; }).filter(function (x) { return x.f; })
+      .sort(function (a, b) { return a.f[0] - b.f[0]; });
+    var faixa = faixas.filter(function (x) { return num >= x.f[0] && num <= x.f[1]; })[0] || null;
+    if (faixas.length < 2) return { faixa: faixa, ok: false };
+    var b0 = faixas[0].b, b1 = faixas[faixas.length - 1].b;
+    var em0 = [], em1 = [];
+    bairro.forEach(function (b, i) { if (mesmoBairro(b, b0)) em0.push(i); if (mesmoBairro(b, b1)) em1.push(i); });
+    if (!em0.length || !em1.length || mesmoBairro(b0, b1)) return { faixa: faixa, ok: false };
+    function centro(ids) { return ids.reduce(function (s, i) { return [s[0] + rede.nos[i][0] / ids.length, s[1] + rede.nos[i][1] / ids.length]; }, [0, 0]); }
+    var c0 = centro(em0), c1 = centro(em1);
+    // o começo é a ponta da rua do lado da primeira faixa: o ponto da rua mais longe do bairro da última faixa
+    // (o limite de bairro do IBGE não é o dos Correios, então não precisa estar dentro do bairro)
+    var inicio = 0;
+    for (var i = 1; i < rede.nos.length; i++) if (metros(rede.nos[i], c1) > metros(rede.nos[inicio], c1)) inicio = i;
+    if (metros(rede.nos[inicio], c0) > metros(rede.nos[inicio], c1)) return { faixa: faixa, ok: false };
+    var d = distancias(rede, inicio), melhor = -1;
+    for (var i = 0; i < d.length; i++) if (isFinite(d[i]) && (melhor < 0 || Math.abs(d[i] - num) < Math.abs(d[melhor] - num))) melhor = i;
+    if (melhor < 0) return { faixa: faixa, ok: false };
+    var v = rede.viz[melhor][0] != null ? rede.viz[melhor][0] : melhor;
+    return { faixa: faixa, ok: true, pt: { p: rede.nos[melhor], a: rede.nos[v], b: rede.nos[melhor] } };
+  }
+  // índice dos desenhos dos setores de um serviço (pedaços de reta numa grade)
+  var setoresIdx = {};
+  function indiceSetores(op) {
+    if (!setoresIdx[op]) setoresIdx[op] = carregarGeo(op).then(function (geo) {
+      var grade = {};
+      Object.keys(geo).forEach(function (st) {
+        (geo[st].l || []).forEach(function (L, li) {
+          for (var i = 1; i < L.length; i++) {
+            var a = L[i - 1], b = L[i], seg = { st: st, li: li, a: a, b: b, t: geo[st].t ? geo[st].t[li] : "" };
+            var y0 = Math.floor(Math.min(a[0], b[0]) / 0.002), y1 = Math.floor(Math.max(a[0], b[0]) / 0.002);
+            var x0 = Math.floor(Math.min(a[1], b[1]) / 0.002), x1 = Math.floor(Math.max(a[1], b[1]) / 0.002);
+            for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) (grade[y + ":" + x] = grade[y + ":" + x] || []).push(seg);
+          }
+        });
+      });
+      return grade;
+    });
+    return setoresIdx[op];
+  }
+  function vizinhos(grade, p) {
+    var y = Math.floor(p[0] / 0.002), x = Math.floor(p[1] / 0.002), out = [];
+    for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) (grade[(y + dy) + ":" + (x + dx)] || []).forEach(function (s) { out.push(s); });
+    return out;
+  }
+  function distSeg(p, a, b) {
+    var k = Math.cos(p[0] * Math.PI / 180), ax = (a[1] - p[1]) * k, ay = a[0] - p[0], bx = (b[1] - p[1]) * k, by = b[0] - p[0];
+    var dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L)) : 0;
+    var px = ax + t * dx, py = ay + t * dy;
+    return Math.sqrt(px * px + py * py) * 111195;
+  }
+  function mesmaDirecao(a, b, c, d) {
+    var r1 = rumo(a, b) * Math.PI / 180, r2 = rumo(c, d) * Math.PI / 180;
+    return Math.abs(Math.cos(r1 - r2)) >= 0.8;
+  }
+  // coleta domiciliar: o setor em cuja área (shape COLETA_BELEM) fica o ponto
+  function areaColeta(B, p) {
+    for (var i = 0; i < B.coleta.length; i++) {
+      var aneis = B.coleta[i][1];
+      if (aneis.some(function (a) { return emPoligono(p[0], p[1], a); })) return { st: B.coleta[i][0], aneis: aneis };
+    }
+    return null;
+  }
+  // setores de cada serviço no ponto: a via do setor tem de correr ao longo da mesma rua, ali perto.
+  // Na coleta domiciliar, a rua que está no desenho de um setor é coletada por ele (vale até na divisa);
+  // rua que não está em desenho nenhum: o setor em cuja área (shape COLETA_BELEM) fica o ponto.
+  function setoresNoPonto(pt, B) {
+    var ops = opsConsulta();
+    return Promise.all(ops.map(function (o) { return planos(o.id).length ? indiceSetores(o.id) : Promise.resolve({}); })).then(function (gs) {
+      return ops.map(function (o, k) {
+        var melhor = {};
+        vizinhos(gs[k], pt.p).forEach(function (s) {
+          var d = distSeg(pt.p, s.a, s.b);
+          if (d > 30 || !mesmaDirecao(s.a, s.b, pt.a, pt.b)) return;
+          if (!melhor[s.st] || d < melhor[s.st].d) melhor[s.st] = { d: d, t: s.t };
+        });
+        var lista = Object.keys(melhor).map(function (st) { return { st: st, d: melhor[st].d, t: melhor[st].t }; }).sort(function (a, b) { return a.d - b.d; });
+        // o mais perto; um segundo setor só aparece se estiver praticamente na mesma distância (divisa)
+        lista = lista.filter(function (x, i) { return i === 0 || x.d - lista[0].d < 6; });
+        var itens = lista.map(function (x) { return { p: acharPlano(o.id, x.st), d: x.d, t: x.t }; }).filter(function (x) { return x.p; });
+        if (o.id === "domiciliar" && B) {
+          if (!itens.length) {
+            var ar = areaColeta(B, pt.p);
+            if (ar && acharPlano(o.id, ar.st)) itens = [{ p: acharPlano(o.id, ar.st), d: 0, pelaArea: true }];
+          }
+          itens.forEach(function (x) {                // a área do setor, para desenhar no mapa
+            var c = B.coleta.filter(function (y) { return y[0] === x.p.h.SETOR; })[0];
+            if (c) x.aneis = c[1];
+          });
+        }
+        return { o: o, itens: itens };
+      });
+    });
+  }
+  // rua mais perto de um ponto (localização ou toque no mapa)
+  function ruaMaisPerto(B, p) {
+    var y = Math.floor(p[0] / 0.002), x = Math.floor(p[1] / 0.002), ids = {}, melhor = null;
+    for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) Object.keys(B.grade[(y + dy) + ":" + (x + dx)] || {}).forEach(function (i) { ids[i] = 1; });
+    Object.keys(ids).forEach(function (i) {
+      var r = B.ruas[i];
+      r.Ls.forEach(function (L) {
+        for (var k = 1; k < L.length; k++) {
+          var d = distSeg(p, L[k - 1], L[k]);
+          if (!melhor || d < melhor.d) melhor = { d: d, r: r, a: L[k - 1], b: L[k] };
+        }
+      });
+    });
+    if (!melhor || melhor.d > 60) return null;
+    var k = Math.cos(p[0] * Math.PI / 180), a = melhor.a, b = melhor.b;
+    var ax = a[1] * k, ay = a[0], bx = b[1] * k, by = b[0], dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
+    var t = L2 ? Math.max(0, Math.min(1, ((p[1] * k - ax) * dx + (p[0] - ay) * dy) / L2)) : 0;
+    return { r: melhor.r, pt: { p: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], a: a, b: b } };
+  }
+
+  var cons = { mapa: null };
+  function telaEndereco() {
+    titulo.textContent = "Consulta por endereço";
+    app.innerHTML =
+      '<section class="endereco">' +
+        '<div class="cab-op"><span class="ic">' + svg("local", 30) + '</span><div><h2>Consulta por endereço</h2><p>Dia e horário da coleta domiciliar</p></div></div>' +
+        '<form class="end-form" id="endForm" autocomplete="off">' +
+          '<div class="busca-wrap">' + svg("lupa", 18) + '<input class="busca" id="endTexto" type="search" placeholder="Rua e número ou CEP, ex.: Conselheiro Furtado, 9" value="' + esc(estado.endTexto || "") + '"></div>' +
+          '<div class="end-acoes"><button class="btn" type="button" id="endLocal">' + svg("gps") + 'Usar minha localização</button>' +
+          '<button class="btn pri" type="submit">' + svg("lupa") + 'Buscar</button></div>' +
+          '<div class="end-sugestoes" id="endSug" hidden></div>' +
+        '</form>' +
+        '<p class="dica" id="endDica">Digite a rua e o número (ou o CEP), use a sua localização ou toque na rua no mapa.</p>' +
+        '<div class="end-grade"><div class="vg-mapa end-mapa" id="endMapa"><div class="aviso" id="endAviso">Carregando mapa…</div></div>' +
+        '<div class="end-res" id="endRes" hidden></div></div>' +
+      '</section>';
+    var inp = document.getElementById("endTexto"), sug = document.getElementById("endSug"), dica = document.getElementById("endDica");
+    cons.mapa = null;
+    Promise.all([carregarLeaflet(), carregarBusca()]).then(function (r) {
+      var L = window.L, B = r[1];
+      var av = document.getElementById("endAviso");
+      if (!av) return;                                 // saiu da tela
+      av.hidden = true;
+      var m = cons.mapa = L.map("endMapa").setView([-1.43, -48.47], 13);
+      fundoRuas(L).addTo(m);
+      cons.camada = L.layerGroup().addTo(m);
+      m.on("click", function (e) {
+        var x = ruaMaisPerto(B, [e.latlng.lat, e.latlng.lng]);
+        if (!x) { dica.textContent = "Nenhuma rua ali. Toque em cima de uma rua."; return; }
+        mostrar(B, x.r, x.pt, null, "Ponto escolhido no mapa");
+      });
+      inp.oninput = function () { estado.endTexto = inp.value; sugerir(B); };
+      document.getElementById("endForm").onsubmit = function (e) { e.preventDefault(); buscar(B); };
+      document.getElementById("endLocal").onclick = function () {
+        var bt = this; bt.setAttribute("aria-busy", "true");
+        pegarLocal().then(function (c) {
+          var x = ruaMaisPerto(B, [c.latitude, c.longitude]);
+          if (!x) { dica.textContent = "Você não está perto de uma rua da base (precisão do GPS: ~" + Math.round(c.accuracy || 0) + " m)."; return; }
+          mostrar(B, x.r, x.pt, null, "Sua localização (precisão do GPS: ~" + Math.round(c.accuracy || 0) + " m)");
+        }).catch(function (e) { dica.textContent = e.message || "Não foi possível localizar."; })
+          .then(function () { bt.removeAttribute("aria-busy"); });
+      };
+      if (estado.endTexto && lerEndereco(estado.endTexto).rua) buscar(B);
+    }).catch(function () { var av = document.getElementById("endAviso"); if (av) av.textContent = "Não foi possível carregar (sem internet?)."; });
+
+    function sugerir(B, lista) {
+      var e = lerEndereco(inp.value);
+      lista = lista || (e.rua.length >= 3 ? acharRuas(B, e.rua).slice(0, 8) : []);
+      if (!lista.length) { sug.hidden = true; return; }
+      sug.innerHTML = lista.map(function (r) {
+        return '<button type="button" data-rua="' + r.id + '"><b>' + esc(r.nome) + '</b><small>' + esc(bairrosDaRua(B, r).slice(0, 3).join(", ")) + '</small></button>';
+      }).join("");
+      sug.hidden = false;
+      sug.querySelectorAll("[data-rua]").forEach(function (b) {
+        b.onclick = function () {
+          var r = B.ruas[+b.dataset.rua];
+          inp.value = estado.endTexto = r.nome + (e.num != null ? ", " + e.num : "");
+          sug.hidden = true;
+          localizar(B, r, e.num);
+        };
+      });
+    }
+    function buscar(B) {
+      // nova busca: some o resultado anterior
+      document.getElementById("endRes").hidden = true;
+      document.querySelector(".end-grade").classList.remove("com-res");
+      if (cons.camada) cons.camada.clearLayers();
+      if (cons.mapa) cons.mapa.invalidateSize();
+      var cep = /^\s*(\d{5})-?\s*(\d{3})\s*(?:[,;]?\s*(?:n[º°o.]?\s*)?(\d+))?\s*$/i.exec(inp.value);
+      if (cep) { buscarCep(B, cep[1] + cep[2], cep[3] ? +cep[3] : null); return; }
+      var e = lerEndereco(inp.value);
+      sug.hidden = true;
+      if (!e.rua) return;
+      var lista = acharRuas(B, e.rua), t = termos(e.rua), tipo = TIPOS_RUA[t[0]] ? t[0] : "";
+      // o tipo digitado (ex.: "Vila") não existe com esse nome no mapa de ruas: vê nos Correios onde fica
+      if (!lista.length || (tipo && !lista.some(function (r) { return r.tipo === tipo; }))) { foraDoMapa(B, e, t, tipo, lista); return; }
+      // mais de uma rua serve igualmente (mesmo nome em bairros diferentes, ou tipo não digitado):
+      // com o número, o CEP diz o bairro daquele número e com ele qual das ruas é; senão a pessoa escolhe
+      var iguais = lista.filter(function (r) { return r._nota === lista[0]._nota; });
+      if (iguais.length === 1) { localizar(B, iguais[0], e.num); return; }
+      var nomes = iguais.map(function (r) { return r.nome; }).filter(function (n, i, a) { return a.indexOf(n) === i; });
+      Promise.all(e.num != null ? nomes.map(function (n) { return consultarCep(iguais.filter(function (r) { return r.nome === n; })[0]); }) : []).then(function (listas) {
+        var achou = [];
+        listas.forEach(function (ceps, k) {
+          var f = ceps.filter(function (x) { var fx = faixaCep(x.complemento); return fx && e.num >= fx[0] && e.num <= fx[1]; })[0];
+          if (f) iguais.forEach(function (r) { if (r.nome === nomes[k] && bairrosDaRua(B, r).some(function (b) { return mesmoBairro(b, f.bairro); })) achou.push(r); });
+        });
+        if (achou.length === 1) { localizar(B, achou[0], e.num); return; }
+        dica.textContent = "Há mais de uma rua com esse nome. Escolha pelo bairro:";
+        sugerir(B, lista.slice(0, 12));
+      });
+    }
+    function foraDoMapa(B, e, t, tipo, lista) {
+      var pseudo = { nome: t.join(" "), tipo: tipo, q: t.slice(tipo ? 1 : 0).join(" ") };
+      dica.textContent = "Procurando…";
+      consultarCep(pseudo).then(function (ceps) {
+        var vistos = {};
+        ceps = ceps.filter(function (c) { var k = c.bairro; if (vistos[k]) return false; vistos[k] = 1; return true; });
+        var x = ceps[0];
+        if (!x) {
+          dica.textContent = "Rua não encontrada. Confira o nome (ex.: Avenida Conselheiro Furtado, 9)." + (lista.length ? " Parecidas:" : "");
+          if (lista.length) sugerir(B, lista.slice(0, 8));
+          return;
+        }
+        // a rua existe nos Correios mas não está no mapa de ruas: mostra o bairro e a pessoa toca no lugar
+        if (ceps.length === 1) irParaBairro(B, x);
+        else {
+          dica.textContent = x.logradouro + " existe em " + ceps.length + " bairros (Correios), mas não está no mapa de ruas. Escolha o bairro:";
+          sug.innerHTML = ceps.map(function (c, i) {
+            return '<button type="button" data-cep="' + i + '"><b>' + esc(c.logradouro) + '</b><small>' + esc(c.bairro) + " · CEP " + esc(c.cep) + '</small></button>';
+          }).join("") + lista.slice(0, 6).map(function (r) {
+            return '<button type="button" data-rua="' + r.id + '"><b>' + esc(r.nome) + '</b><small>' + esc(bairrosDaRua(B, r).slice(0, 3).join(", ")) + '</small></button>';
+          }).join("");
+          sug.hidden = false;
+          sug.querySelectorAll("[data-cep]").forEach(function (b) { b.onclick = function () { sug.hidden = true; irParaBairro(B, ceps[+b.dataset.cep]); }; });
+          sug.querySelectorAll("[data-rua]").forEach(function (b) { b.onclick = function () { sug.hidden = true; localizar(B, B.ruas[+b.dataset.rua], e.num); }; });
+        }
+      });
+    }
+    // CEP (com ou sem número depois): a ViaCEP diz a rua, o bairro e a faixa de números
+    function buscarCep(B, cep, num) {
+      sug.hidden = true;
+      dica.textContent = "Procurando o CEP…";
+      fetch("https://viacep.com.br/ws/" + cep + "/json/").then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }).then(function (x) {
+        if (!x || x.erro || !x.logradouro) { dica.textContent = "CEP não encontrado" + (x && x.localidade ? " ou sem rua (" + x.localidade + ")" : "") + "."; return; }
+        if (norm(x.localidade) !== "belem") { dica.textContent = "Este CEP é de " + x.localidade + "/" + x.uf + ", fora de Belém."; return; }
+        var ruas = acharRuas(B, x.logradouro).filter(function (r) {
+          var t = termos(x.logradouro), tipo = TIPOS_RUA[t[0]] ? t[0] : "";
+          return (!tipo || r.tipo === tipo) && nomesIguais(x.logradouro, r.nome);
+        });
+        var naRua = ruas.filter(function (r) { return bairrosDaRua(B, r).some(function (b) { return mesmoBairro(b, x.bairro); }); });
+        var rua = (naRua.length ? naRua : ruas)[0];
+        if (!rua) { irParaBairro(B, x); return; }
+        var f = faixaCep(x.complemento);
+        // sem número: o meio da faixa do CEP (o trecho da rua que tem esse CEP)
+        if (num == null && f && isFinite(f[1])) num = Math.round((f[0] + f[1]) / 2);
+        localizar(B, rua, num, x.cep);
+      });
+    }
+    function irParaBairro(B, x) {
+      dica.textContent = x.logradouro + " (CEP " + x.cep + ", " + x.bairro + ") não está no mapa de ruas. Toque no mapa, na rua, no ponto exato.";
+      var b = B.bairros.filter(function (y) { return mesmoBairro(y[0], x.bairro); })[0];
+      if (b && cons.mapa) cons.mapa.fitBounds(window.L.latLngBounds(b[1].map(function (pol) { return pol[0]; }).reduce(function (a, c) { return a.concat(c); }, [])), { padding: [20, 20] });
+    }
+    function localizar(B, rua, num, cepDigitado) {
+      dica.textContent = "Procurando…";
+      consultarCep(rua).then(function (ceps) {
+        // mesma rua em vários bairros: o CEP mostra de qual se trata
+        var bs = bairrosDaRua(B, rua);
+        var meus = ceps.filter(function (x) { return bs.some(function (b) { return mesmoBairro(b, x.bairro); }); });
+        var res = num != null ? localizarNumero(B, rua, num, meus) : null;
+        var faixa = res && res.faixa;
+        if (cepDigitado) {                             // mostra o CEP que a pessoa digitou
+          var x = ceps.filter(function (y) { return y.cep === cepDigitado; })[0];
+          if (x) faixa = { cep: x.cep, b: x.bairro, f: faixaCep(x.complemento) };
+        }
+        if (res && res.ok) mostrar(B, rua, res.pt, cepDigitado && !/,/.test(inp.value) ? null : num, null, faixa);
+        else mostrar(B, rua, null, num, null, faixa);
+      });
+    }
+    function mostrar(B, rua, pt, num, origem, faixa) {
+      var L = window.L, m = cons.mapa;
+      cons.camada.clearLayers();
+      document.getElementById("endRes").hidden = false;
+      document.querySelector(".end-grade").classList.add("com-res");
+      m.invalidateSize();                              // o painel do resultado muda a largura do mapa
+      var linha = L.polyline(rua.Ls, { color: "#5f9e00", weight: 7, opacity: .55 }).addTo(cons.camada);
+      // bairro do endereço: o dos Correios (CEP) quando houver; senão, o do mapa do IBGE
+      var bairro = faixa && faixa.b ? faixa.b : (pt ? bairroDoPonto(B, pt.p) : bairrosDaRua(B, rua).join(", "));
+      var endereco = rua.nome + (num != null ? ", " + num : "") + (bairro ? " — " + bairro : "");
+      var res = document.getElementById("endRes");
+      res.hidden = false;
+      var cab = '<div class="end-cab"><h3>Detalhes da consulta</h3><p><b>' + esc(endereco) + '</b>' +
+        (faixa && faixa.cep ? '<br><small>CEP ' + esc(faixa.cep) + '</small>' : "") + (origem ? '<br><small>' + esc(origem) + '</small>' : "") + '</p></div>';
+      if (pt) {
+        L.circleMarker(pt.p, { radius: 9, color: "#fff", weight: 3, fillColor: "#1b2a3a", fillOpacity: 1 }).addTo(cons.camada);
+        m.setView(pt.p, 17, { animate: false });
+        dica.textContent = num != null || origem ? "Ponto marcado no mapa. Se não for o lugar certo, toque na rua no ponto exato." : "";
+        res.innerHTML = cab + '<p class="dica">Buscando setores…</p>';
+        setoresNoPonto(pt, B).then(function (grupos) {
+          // área do setor da coleta domiciliar no mapa (como no mapa de coleta)
+          grupos.forEach(function (gr) { gr.itens.forEach(function (x) {
+            if (x.aneis) L.polygon(x.aneis, { color: "#2e7d32", weight: 2, fillColor: "#4caf50", fillOpacity: .18, interactive: false }).addTo(cons.camada);
+          }); });
+          res.innerHTML = cab + grupos.map(cartaoServico).join("") + rodape(); ligarAbrir(res);
+        });
+      } else {
+        m.fitBounds(linha.getBounds(), { padding: [30, 30], maxZoom: 17, animate: false });
+        dica.textContent = num != null ? "Não deu para achar o número nesta rua. Toque no mapa, na rua, no ponto exato." : "Toque no mapa, na rua, no ponto exato (ou digite o número).";
+        // sem o ponto: os setores ao longo da rua inteira
+        var rede = redeDaRua(rua), pontos = [];
+        for (var d = 0; d < rede.nos.length; d += 2) {
+          var v = rede.viz[d][0];
+          if (v != null) pontos.push({ p: rede.nos[d], a: rede.nos[v], b: rede.nos[d] });
+        }
+        res.innerHTML = cab + '<p class="dica">Buscando setores…</p>';
+        Promise.all(pontos.map(function (q) { return setoresNoPonto(q, B); })).then(function (todos) {
+          var grupos = opsConsulta().map(function (o, k) {
+            var vistos = {}, itens = [];
+            todos.forEach(function (gs) { gs[k].itens.forEach(function (x) { if (!vistos[x.p.h.SETOR]) { vistos[x.p.h.SETOR] = 1; itens.push(x); } }); });
+            return { o: o, itens: itens, rua: true };
+          });
+          res.innerHTML = cab + grupos.map(cartaoServico).join("") + rodape();
+          ligarAbrir(res);
+        });
+      }
+    }
+    function cartaoServico(g) {
+      var o = g.o, nome = o.id === "domiciliar" ? "Coleta domiciliar" : o.nome;
+      var h = '<div class="end-serv"><div class="end-serv-cab"><span class="ic">' + svg(o.icone, 20) + '</span>' + esc(nome) + '</div>';
+      if (!planos(o.id).length) return h + '<p class="vazio">Sem dados deste serviço.</p></div>';
+      if (!g.itens.length) return h + '<p class="vazio">' + (g.rua ? "Nenhum setor passa por esta rua." : "Nenhum setor passa neste ponto da rua.") + '</p></div>';
+      if (g.itens.length > 1) h += '<p class="dica">' + (g.rua ? g.itens.length + " setores passam por esta rua:" : "Ponto na divisa de setores:") + '</p>';
+      return h + g.itens.map(function (x) {
+        var p = x.p, linhas = o.campos.filter(function (k) { return k !== "PLANO"; }).map(function (k) {
+          var v = campo(p, k);
+          if (!v) return "";
+          return '<tr><th>' + esc(ROTULO[k]) + '</th><td>' + esc(k === "SETOR" || k === "HORÁRIO" || k === "ÁREA" ? v : capital(v)) + '</td></tr>';
+        }).join("");
+        if (o.id === "varricao" && x.t) linhas += '<tr><th>Lado</th><td>' + (x.t === "s" ? "Sarjeta da calçada" : "Ambos os lados") + '</td></tr>';
+        return '<table class="end-tab">' + linhas + '</table><button class="btn end-abrir" data-op="' + o.id + '" data-setor="' + esc(p.h.SETOR) + '">' +
+          svg("mapa") + 'Abrir setor ' + esc(p.h.SETOR) + '</button>';
+      }).join("") + '</div>';
+    }
+    function rodape() {
+      var d = new Date(), z = function (n) { return (n < 10 ? "0" : "") + n; };
+      return '<p class="dica end-data">Consulta em ' + z(d.getDate()) + "/" + z(d.getMonth() + 1) + "/" + d.getFullYear() + " " + z(d.getHours()) + ":" + z(d.getMinutes()) +
+        '.</p>';
+    }
+    function ligarAbrir(el) {
+      el.querySelectorAll(".end-abrir").forEach(function (b) { b.onclick = function () { abrirSetorDe("#/endereco", b.dataset.op, b.dataset.setor); }; });
+    }
+  }
+
   function telaBairros() {
     titulo.textContent = "Bairros";
     var idx = indiceBairros(), nomes = Object.keys(idx).sort(function (a, b) { return a.localeCompare(b, "pt-BR"); });
@@ -2095,8 +2685,8 @@
     doc.autoTable({ startY: 22, theme: "grid", styles: { fontSize: 9, cellPadding: 1.8 },
       columnStyles: { 0: { fontStyle: "bold", cellWidth: 45 } }, body: linhasInfo(o, p), margin: { left: 12, right: 12 } });
     doc.autoTable({ startY: doc.lastAutoTable.finalY + 6, theme: "striped",
-      head: [["#", "Via atendida", "Trecho inicial", "Trecho final"]],
-      body: p.vias.map(function (v, i) { return [i + 1, v[0], v[1], v[2]]; }),
+      head: [["#", "Via atendida", "Trecho inicial", "Trecho final"].concat(temLado(p) ? ["Lado"] : [])],
+      body: p.vias.map(function (v, i) { return [i + 1, v[0], v[1], v[2]].concat(temLado(p) ? [lado(v)] : []); }),
       styles: { fontSize: 9, cellPadding: 1.8 }, headStyles: { fillColor: [95, 158, 0] },
       columnStyles: { 0: { cellWidth: 9, halign: "right" } }, margin: { left: 12, right: 12 } });
   }

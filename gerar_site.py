@@ -25,9 +25,16 @@ REFAZER = "--refazer" in sys.argv
 OPS = [
     ("domiciliar", "Mapa Coleta - Operação.pdf", {"<": "ti", "=": "tt", "[": "tí", "]": "tí"}),
     ("mutirao", "Mapa Mutirão - Operação.pdf", {"2": "ti", "=": "tt", "[": "tí", "]": "tí"}),
-    # Quando o PDF da Varrição estiver pronto, descomente a linha abaixo e rode o script de novo:
-    # ("varricao", "Mapa Varrição - Operação.pdf", {"<": "ti", "=": "tt", "[": "tí", "]": "tí"}),
+    ("varricao", "Mapa Coleta - Varrição.pdf", {"2": "ti", "3": "tt", "I": "tí"}),
 ]
+
+# colunas da tabela de vias: onde cada célula começa (x, pt) e onde cada coluna termina
+COLUNAS = {
+    "domiciliar": ([58.5, 286.0, 513.5], [283, 510]),
+    "mutirao": ([58.5, 286.0, 513.5], [283, 510]),
+    # varrição tem a coluna LADO (texto centralizado, sem início fixo)
+    "varricao": ([44.3, 271.8, 499.3, None], [269, 497, 726]),
+}
 
 # Correções de texto do cabeçalho (o PDF vem sem acento / com erro)
 CORRIGE_CAMPO = [
@@ -101,6 +108,8 @@ def header(page, lig):
             continue
         lab = cands[-1]
         s = re.sub(r"^(EQUIPE|SEMANA):\s*", "", s)
+        if lab == "LEGENDA":
+            continue                                 # legenda das cores do mapa, não é dado do setor
         h[lab] = (h.get(lab, "") + " " + s).strip()
     for k in h:
         for a, b in CORRIGE_CAMPO:
@@ -144,12 +153,11 @@ def bairros(page):
     return sorted(achados)
 
 
-INICIO_COL = {0: 58.5, 1: 286.0, 2: 513.5}
-
-
-def table(page, lig):
+def table(page, lig, op="domiciliar"):
     """Linhas da tabela de vias. Letras que 'vazam' da célula para a coluna vizinha
     (texto contínuo, sem espaço) continuam na célula de origem."""
+    inicio, limites = COLUNAS[op]
+    ncol = len(inicio)
     rows = {}
     for b in page.get_text("rawdict")["blocks"]:
         for l in b.get("lines", []):
@@ -157,7 +165,7 @@ def table(page, lig):
                 continue
             y = round(l["bbox"][1])
             key = next((k for k in rows if abs(k - y) <= 2), y)
-            r = rows.setdefault(key, ["", "", ""])
+            r = rows.setdefault(key, [""] * ncol)
             col_ant, x1_ant = None, None
             for si, sp in enumerate(l["spans"]):
                 for ci, ch in enumerate(sp["chars"]):
@@ -165,16 +173,20 @@ def table(page, lig):
                     if si > 0 and ci == 0 and c in lig:
                         c = lig[c]
                     x0, x1 = ch["bbox"][0], ch["bbox"][2]
-                    col = 0 if x0 < 283 else (1 if x0 < 510 else 2)
-                    # cada célula começa exatamente no início da coluna (x = 286,0 / 513,5);
+                    col = sum(1 for lim in limites if x0 >= lim)
+                    # cada célula começa exatamente no início da coluna (ex.: x = 286,0 / 513,5);
                     # letra fora desse ponto, colada na anterior, é continuação que "vazou"
-                    if col_ant is not None and col > col_ant and abs(x0 - INICIO_COL[col]) > 0.3:
+                    if (col_ant is not None and col > col_ant and inicio[col] is not None
+                            and abs(x0 - inicio[col]) > 0.3):
                         col = col_ant
                     r[col] += c
                     col_ant, x1_ant = col, x1
     out = []
     for k in sorted(rows):
         r = [re.sub(r"\s+", " ", x.replace("=", "tt").replace("ﬁ", "fi").replace("ﬂ", "fl")).strip() for x in rows[k]]
+        if op == "varricao":
+            # na fonte da varrição "ti" sai como 2 e "tt" como 3 no meio da palavra (Gen2l, Bi3encourt)
+            r = [re.sub(r"(?<=[A-Za-zÀ-ú])3(?=[a-zà-ú])", "tt", re.sub(r"(?<=[A-Za-zÀ-ú])2(?=[a-zà-ú])", "ti", x)) for x in r]
         r = [completa(x) for x in r]
         if any(r):
             out.append(r)
@@ -309,6 +321,17 @@ def area_do_setor(geo):
     return principal, outras
 
 
+# Varrição: planilha oficial dos setores (área e turno de cada setor; o PDF não traz esses campos)
+VARR_PLANILHA = {}
+_arq_v = os.path.join(ROOT, "Belém Varrição Setores.xlsx")
+if os.path.exists(_arq_v):
+    import openpyxl
+    _ws = openpyxl.load_workbook(_arq_v, data_only=True, read_only=True).worksheets[0]
+    _linhas = list(_ws.iter_rows(values_only=True))
+    for _r in _linhas[1:]:
+        if _r and _r[0]:
+            VARR_PLANILHA[str(_r[0]).strip()] = dict(zip(_linhas[0], _r))
+
 # geometria (centro/zoom para o My Maps), se já foi gerada pelo gerar_geo.py
 GEO = {}
 if os.path.exists(os.path.join(ROOT, "geo_setores.json")):
@@ -327,7 +350,7 @@ for op, fname, lig in OPS:
         vias = []
         j = i + 1
         while j < d.page_count and "VIA ATENDIDA" in d[j].get_text():
-            vias += table(d[j], lig)
+            vias += table(d[j], lig, op)
             j += 1
         vias = [[corrigir_via(c) for c in v] for v in vias]
         setor = h["SETOR"]
@@ -354,6 +377,12 @@ for op, fname, lig in OPS:
         if g and g.get("c"):
             plano["geo"] = {"c": g["c"], "z": g["z"]}
         an, _ = area_do_setor(g)          # área onde está a maior parte das vias do setor (KML das áreas)
+        if op == "varricao" and setor in VARR_PLANILHA:
+            x = VARR_PLANILHA[setor]          # varrição: área e turno oficiais, da planilha dos setores
+            if x.get("ÁREA") not in (None, ""):
+                an = int(x["ÁREA"])
+            if x.get("TURNO"):
+                h["TURNO"] = str(x["TURNO"]).strip().upper()
         if an:
             plano["an"] = an
         if g and g.get("linhas"):
@@ -376,7 +405,9 @@ if GEO:
         arr = lambda L: [[round(a, 5), round(b, 5)] for a, b in L]
         out = {k: {"l": [arr(L) for L in v["linhas"]], "p": [arr(P) for P in v["poligonos"]], "n": v.get("nomes", []),
                    # trecho de cada via da tabela (botão "Mapa"), feito pelo mapear_vias.py
-                   "v": {i: [arr(L) for L in Ls] for i, Ls in (v.get("vias") or {}).items()}}
+                   "v": {i: [arr(L) for L in Ls] for i, Ls in (v.get("vias") or {}).items()},
+                   # varrição: tipo de cada linha ('a' ambos os lados / 's' sarjeta), para as cores da legenda
+                   **({"t": v["tipos"]} if v.get("tipos") else {})}
                for k, v in setores.items()}
         with open(os.path.join(OUT, "geo", op + ".json"), "w", encoding="utf-8") as f:
             json.dump(out, f, separators=(",", ":"))
