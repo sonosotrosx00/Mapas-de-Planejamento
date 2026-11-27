@@ -2390,6 +2390,57 @@
       });
     });
   }
+  /* ---------- Endereços do IBGE (CNEFE, Censo 2022) ----------
+     geo/end/ruas.json: [tipo, nome, bairro, [CEPs], arquivo, posição]; geo/end/NN.json: números com coordenada
+     (feito pelo gerar_enderecos.py). É a base principal da busca: tem número e ponto de cada casa. */
+  var endPronto = null, endPartes = {};
+  function carregarEnd() {
+    if (!endPronto) endPronto = fetch("geo/end/ruas.json").then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (l) {
+      return l.map(function (x, i) {
+        var t = termos(x[0] + " " + x[1]), tipo = TIPOS_RUA[t[0]] ? t[0] : "";
+        return { id: i, tipo: tipo, nome: capital(x[0] + " " + x[1]), bairro: capital(x[2]), ceps: x[3], s: x[4], k: x[5],
+          pal: t.filter(function (w, j) { return !(j === 0 && tipo) && !PALAVRAS_LIGA[w]; }) };
+      });
+    }).catch(function () { return []; });
+    return endPronto;
+  }
+  function numerosEnd(r) {
+    var s = ("0" + r.s).slice(-2);
+    if (!endPartes[s]) endPartes[s] = fetch("geo/end/" + s + ".json").then(function (x) { if (!x.ok) throw 0; return x.json(); });
+    return endPartes[s].then(function (p) { return p[r.k] || []; });
+  }
+  function acharEnd(E, texto, bairro) {
+    var t = termos(texto), tipo = TIPOS_RUA[t[0]] ? t[0] : "";
+    var q = t.filter(function (x, k) { return !(k === 0 && tipo) && !PALAVRAS_LIGA[x]; });
+    if (!q.length) return [];
+    var res = [];
+    E.forEach(function (r) {
+      if (tipo && r.tipo && r.tipo !== tipo) return;
+      var ok = q.every(function (w) { return r.pal.some(function (p) { return p === w || (w.length >= 2 && p.indexOf(w) === 0); }); });
+      if (!ok) return;
+      if (bairro && !mesmoBairro(r.bairro, bairro)) return;
+      var nota = q.filter(function (w) { return r.pal.indexOf(w) >= 0; }).length - (r.pal.length - q.length) * 0.5;
+      res.push({ r: r, nota: nota });
+    });
+    res.sort(function (a, b) { return b.nota - a.nota || a.r.nome.localeCompare(b.r.nome); });
+    var max = res.length ? res[0].nota : 0;
+    return res.filter(function (x) { return x.nota === max; }).map(function (x) { return x.r; });
+  }
+  // o IBGE grava sem acento: mostra o nome como está no shape de ruas da operação (ou nos bairros do IBGE)
+  function nomeComAcento(B, r) {
+    if (r.bonito) return r.bonito;
+    var achou = null;
+    for (var i = 0; i < B.ruas.length && !achou; i++) {
+      var x = B.ruas[i];
+      if ((!r.tipo || x.tipo === r.tipo) && x.pal.length === r.pal.length && x.pal.every(function (w, j) { return w === r.pal[j]; })) achou = x.nome;
+    }
+    r.bonito = achou || r.nome;
+    return r.bonito;
+  }
+  function bairroComAcento(B, nome) {
+    var b = B.bairros.filter(function (y) { return bairroChave(y[0]) === bairroChave(nome); })[0];
+    return b ? b[0] : nome;
+  }
   var cons = { mapa: null };
   // coleta domiciliar no ponto: o setor em cuja área (shape COLETA_BELEM) o ponto está; perto da divisa
   // (até 40 m de uma área) a área mais próxima; sem área, o setor cuja via passa ali (reserva)
@@ -2463,6 +2514,7 @@
       av.hidden = true;
       var m = cons.mapa = L.map("endMapa").setView([-1.43, -48.47], 13);
       fundoRuas(L).addTo(m);
+      m.attributionControl.addAttribution('Endereços: <a href="https://www.ibge.gov.br/" target="_blank" rel="noopener">IBGE</a> (CNEFE 2022)');
       cons.camada = L.layerGroup().addTo(m);
       // tocar no mapa: o ponto exato da casa
       m.on("click", function (e) { marcar(B, [e.latlng.lat, e.latlng.lng], ""); });
@@ -2519,12 +2571,93 @@
     }
     function buscar(B) {
       cons.camada && cons.camada.clearLayers();
+      sug.hidden = true;
       var cep = /^\s*(\d{5})-?\s*(\d{3})\s*(?:[,;]?\s*(?:n[º°o.]?\s*)?(\d+))?\s*$/i.exec(inp.value);
-      if (cep) { buscarCep(B, cep[1] + cep[2], cep[3] ? +cep[3] : null); return; }
       var sb = semBairro(inp.value), e = lerEndereco(sb.texto);
       e.bairro = sb.bairro;
-      sug.hidden = true;
-      if (!e.rua) return;
+      if (!cep && !e.rua) return;
+      dica.textContent = "Procurando…";
+      var correios = cep ? fetch("https://viacep.com.br/ws/" + cep[1] + cep[2] + "/json/").then(function (r) { return r.ok ? r.json() : {}; })
+        .catch(function () { return {}; }) : Promise.resolve(null);
+      Promise.all([carregarEnd(), correios]).then(function (r) {
+        var E = r[0], x = r[1], lista, num = cep ? (cep[3] ? +cep[3] : null) : e.num;
+        if (cep) {
+          // a rua e o bairro do CEP (Correios); no IBGE, a mesma rua naquele bairro
+          lista = x && x.logradouro && norm(x.localidade) === "belem" ? acharEnd(E, x.logradouro, x.bairro) : [];
+          if (!lista.length && x && x.logradouro) lista = acharEnd(E, x.logradouro, "").filter(function (y) { return y.ceps.indexOf(cep[1] + cep[2]) >= 0; });
+          if (!lista.length) { buscarCep(B, cep[1] + cep[2], num); return; }
+          if (num == null) {                           // sem número: o meio da faixa de números do CEP
+            var f = faixaCep(x.complemento);
+            if (f && isFinite(f[1])) num = Math.round((f[0] + f[1]) / 2);
+          }
+        } else {
+          lista = acharEnd(E, e.rua, e.bairro);
+          if (!lista.length) { buscarMapa(B, e); return; }   // fora da base do IBGE: o caminho de antes
+        }
+        escolherEnd(B, lista, num, cep && !cep[3]);
+      });
+    }
+    // várias ruas com o mesmo nome: com o número, fica a que tem aquele número; senão a pessoa escolhe
+    // O IBGE separa a mesma rua por bairro: os trechos que se encostam (pontos a menos de 150 m) são a mesma
+    // rua. Ruas diferentes de mesmo nome (ex.: várias "Passagem Bom Jesus") ficam separadas e a pessoa escolhe,
+    // a não ser que o número só exista (ou fique mais perto) em uma delas.
+    function escolherEnd(B, lista, num, semAviso) {
+      Promise.all(lista.map(numerosEnd)).then(function (ls) {
+        var pai = lista.map(function (_, i) { return i; });
+        function raiz(i) { while (pai[i] !== i) i = pai[i] = pai[pai[i]]; return i; }
+        var am = ls.map(function (l) { var p = Math.max(1, Math.floor(l.length / 40)); return l.filter(function (_, j) { return j % p === 0; }); });
+        for (var i = 0; i < lista.length; i++) for (var j = i + 1; j < lista.length; j++) {
+          if (raiz(i) === raiz(j) || lista[i].nome !== lista[j].nome) continue;
+          var perto = am[i].some(function (x) { return am[j].some(function (y) { return metros([x[1] / 1e5, x[2] / 1e5], [y[1] / 1e5, y[2] / 1e5]) < 150; }); });
+          if (perto) pai[raiz(i)] = raiz(j);
+        }
+        var grupos = {};
+        lista.forEach(function (r, i) {
+          var g = grupos[raiz(i)] = grupos[raiz(i)] || { ruas: [], nums: [] };
+          g.ruas.push(r); g.nums = g.nums.concat(ls[i]);
+        });
+        grupos = Object.keys(grupos).map(function (k) { var g = grupos[k]; g.nums.sort(function (x, y) { return x[0] - y[0]; }); return g; });
+        var escolhidos = grupos;
+        if (num != null && grupos.length > 1) {
+          var exatos = grupos.filter(function (g) { return g.nums.some(function (x) { return x[0] === num; }); });
+          if (exatos.length) escolhidos = exatos;
+          else {
+            var dif = grupos.map(function (g) { return g.nums.reduce(function (m, x) { return x[0] ? Math.min(m, Math.abs(x[0] - num)) : m; }, Infinity); });
+            var menor = Math.min.apply(null, dif);
+            escolhidos = grupos.filter(function (g, i) { return dif[i] === menor; });
+          }
+        }
+        if (escolhidos.length === 1) { irEnd(B, escolhidos[0], num, semAviso); return; }
+        dica.textContent = "Há " + escolhidos.length + " ruas com esse nome em bairros diferentes. Escolha o bairro (ou digite \"rua, número - bairro\"):";
+        sug.innerHTML = escolhidos.slice(0, 15).map(function (g, i) {
+          var bs = g.ruas.map(function (r) { return bairroComAcento(B, r.bairro); }).filter(function (v, k, a) { return a.indexOf(v) === k; });
+          return '<button type="button" data-end="' + i + '"><b>' + esc(nomeComAcento(B, g.ruas[0])) + '</b><small>' + esc(bs.join(", ")) + '</small></button>';
+        }).join("");
+        sug.hidden = false;
+        sug.querySelectorAll("[data-end]").forEach(function (b) { b.onclick = function () { sug.hidden = true; irEnd(B, escolhidos[+b.dataset.end], num, semAviso); }; });
+      });
+    }
+    // ponto do número na rua (grupo de trechos): o número exato; senão o mais perto do mesmo lado (par/ímpar);
+    // sem número, o meio da rua
+    function irEnd(B, g, num, semAviso) {
+      var l = g.nums;
+      if (!l.length) { dica.textContent = "Endereço sem localização."; return; }
+      var x, aviso = "";
+      if (num == null) {
+        x = l[Math.floor(l.length / 2)];
+        aviso = "Sem o número, o ponto fica no meio da rua. Digite o número ou toque no mapa no local exato da casa.";
+      } else {
+        x = l.filter(function (y) { return y[0] === num; })[0];
+        if (!x) {
+          var lado = l.filter(function (y) { return y[0] && y[0] % 2 === num % 2; }), base = lado.length ? lado : l;
+          x = base.reduce(function (a, y) { return Math.abs(y[0] - num) < Math.abs(a[0] - num) ? y : a; }, base[0]);
+          aviso = "O número " + num + " não está no cadastro do IBGE; o ponto é o do número " + x[0] + ", o mais perto. Se não for ali, toque no local da casa.";
+        }
+      }
+      marcar(B, [x[1] / 1e5, x[2] / 1e5], semAviso ? "" : aviso);
+    }
+    // endereço que não está na base do IBGE: shape de ruas da operação + CEP (como antes)
+    function buscarMapa(B, e) {
       var lista = acharRuas(B, e.rua), t = termos(e.rua), tipo = TIPOS_RUA[t[0]] ? t[0] : "";
       if (e.bairro) {                                  // bairro digitado: só as ruas daquele bairro
         var noBairro = lista.filter(function (r) { return bairrosDaRua(B, r).some(function (b) { return mesmoBairro(b, e.bairro); }); });

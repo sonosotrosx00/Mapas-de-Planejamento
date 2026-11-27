@@ -23,3 +23,5 @@ base_planejamento/camadas/
 *.gpkg-shm
 *.qgz~
 *.qgs~
+# endereços do IBGE (CNEFE, 13 MB): fica no computador; o site usa site/geo/end/
+dados_ibge/
