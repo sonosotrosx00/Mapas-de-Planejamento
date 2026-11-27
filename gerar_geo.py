@@ -891,6 +891,40 @@ def vermelho_sem_linha(linhas, m, rect, T):
     return int(((dd > tol + larg) & (esq > 0)).sum())
 
 
+def metros_duplos(linhas, m, rect, T, larg_m, passo=2.0):
+    """Metros de linha que têm outra linha paralela ao lado dentro do mesmo traço vermelho (linha dupla)."""
+    linhas = [np.asarray(L, float) for L in linhas if len(L) >= 2]
+    if len(linhas) < 2:
+        return 0.0
+    h, w = m.shape
+    mc = cv2.morphologyEx((m > 0).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
+    m_px = np.hypot(*np.asarray(T[6] if len(T) > 6 else afim_de(*T[:3]))[:, 0]) * rect.width / w
+    P, D, O, C = [], [], [], []
+    for k, L in enumerate(linhas):
+        S = amostrar(L, passo)
+        if len(S) < 2:
+            continue
+        d = np.gradient(S, axis=0); d = d / np.maximum(np.hypot(d[:, 0], d[:, 1]), 1e-9)[:, None]
+        P.append(S); D.append(d); O.append(np.full(len(S), k)); C.append(np.arange(len(S)) * passo)
+    P = np.vstack(P); D = np.vstack(D); O = np.concatenate(O); C = np.concatenate(C)
+    R = max(3.0, 3.0 * larg_m)                          # avenida de traço grosso também conta
+    pares = cKDTree(P).query_pairs(R, output_type="ndarray")
+    if not len(pares):
+        return 0.0
+    a, b = pares[:, 0], pares[:, 1]
+    dist = np.hypot(*(P[a] - P[b]).T)
+    ok = (dist > 1.5) & (np.abs((D[a] * D[b]).sum(1)) > 0.95)
+    ok &= ~((O[a] == O[b]) & (np.abs(C[a] - C[b]) < 4 * dist + 6))
+    v = (P[b] - P[a]) / np.maximum(dist, 1e-9)[:, None]
+    ok &= np.abs((v * D[a]).sum(1)) < 0.5
+    mid = (P[a] + P[b]) / 2
+    xp, yp = w2p(T, mid[:, 0], mid[:, 1])
+    x = np.clip(((xp - rect.x0) / rect.width * w).astype(int), 0, w - 1)
+    y = np.clip(((yp - rect.y0) / rect.height * h).astype(int), 0, h - 1)
+    ok &= mc[y, x] > 0
+    return len(np.unique(np.concatenate([a[ok], b[ok]]))) * passo / 2
+
+
 def fundir_duplas(linhas, m, rect, T, larg_m, passo=2.0):
     """Duas linhas paralelas dentro do MESMO traço vermelho do PDF (avenida de duas pistas, traço grosso):
     o PDF mostra uma linha só. Tira o trecho duplo (e os 'degraus' entre as duas) e põe a linha do meio
@@ -1299,7 +1333,10 @@ def _extrair(jpg, T, base, camada=None):
             simples = tirar_vai_e_volta(simples, max(2.0, 0.5 * larg_m))
             simples = tirar_degraus(simples, checador_vermelho(_m, _r, T, minimo=1.0, folga=1.2), max(15.0, 1.5 * larg_m))
             # a troca não pode abrir buraco: se ficou traço do PDF sem linha em cima, volta ao que era
-            if vermelho_sem_linha(simples, _m, _r, T) > vermelho_sem_linha(antes, _m, _r, T):
+            # e tem de melhorar de verdade: bem menos linha dupla e nenhum bico novo; senão volta ao que era
+            if (vermelho_sem_linha(simples, _m, _r, T) > vermelho_sem_linha(antes, _m, _r, T) or
+                    metros_duplos(simples, _m, _r, T, larg_m) > 0.7 * metros_duplos(antes, _m, _r, T, larg_m) or
+                    contar_bicos(simples) > contar_bicos(antes)):
                 simples = antes
     return simples, poligonos, cobertura
 
