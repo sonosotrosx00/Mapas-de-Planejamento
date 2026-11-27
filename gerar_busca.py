@@ -1,11 +1,13 @@
 """Gera site/geo/busca.json para a consulta por endereço do site:
   - ruas: nome e traçado de cada rua do shape de ruas da operação (v3_Mapa_Belem_v06_10_2026)
   - bairros: limites dos bairros (IBGE, Censo 2022), para achar o trecho da rua pelo bairro do CEP
-  - coleta: área de cada setor da coleta domiciliar (shape COLETA_BELEM, em UTM 22S/SIRGAS 2000)
+  - coleta: área de cada setor da coleta domiciliar. Fonte: a base do QGIS
+      (base_planejamento/planejamento_belem.gpkg, camada coleta_setores), que é onde as áreas são
+      mantidas; sem a base, o shape COLETA_BELEM (UTM 22S/SIRGAS 2000).
 
 Uso:  python gerar_busca.py
 """
-import json, math, os, struct
+import json, math, os, sqlite3, struct
 import cv2
 import numpy as np
 import gerar_geo as g
@@ -52,6 +54,53 @@ def ler_coleta(F):
 
 
 
+BASE_GPKG = os.path.join(ROOT, "base_planejamento", "planejamento_belem.gpkg")
+
+
+def _wkb_poligonos(b, o=0):
+    """WKB (Polygon / MultiPolygon, com ou sem Z/M) -> lista de anéis [(lat, lon), ...]."""
+    fim = "<" if b[o] == 1 else ">"
+    tipo = struct.unpack_from(fim + "I", b, o + 1)[0]
+    o += 5
+    dim = 2
+    if tipo & 0x80000000 or 1000 <= tipo % 0x80000000 < 2000:      # Z
+        dim = 3
+    if 3000 <= tipo < 4000:                                          # ZM
+        dim = 4
+    if 2000 <= tipo < 3000:                                          # M
+        dim = 3
+    base = (tipo & 0x0FFFFFFF) % 1000
+    aneis = []
+    if base == 3:
+        n = struct.unpack_from(fim + "I", b, o)[0]; o += 4
+        for _ in range(n):
+            m = struct.unpack_from(fim + "I", b, o)[0]; o += 4
+            pts = struct.unpack_from(fim + "%dd" % (m * dim), b, o); o += 8 * m * dim
+            aneis.append([(pts[i * dim + 1], pts[i * dim]) for i in range(m)])
+        return aneis, o
+    if base == 6:
+        n = struct.unpack_from(fim + "I", b, o)[0]; o += 4
+        for _ in range(n):
+            a, o = _wkb_poligonos(b, o)
+            aneis += a
+        return aneis, o
+    raise ValueError("geometria não suportada: %d" % tipo)
+
+
+def ler_areas_gpkg(arq=BASE_GPKG, camada="coleta_setores"):
+    """Áreas dos setores na base do QGIS: [(setor, [anéis (lat, lon)])]."""
+    con = sqlite3.connect(arq)
+    col = con.execute("select column_name from gpkg_geometry_columns where table_name=?", (camada,)).fetchone()[0]
+    out = []
+    for setor, blob in con.execute(f'select setor, "{col}" from "{camada}" where "{col}" is not null'):
+        flags = blob[3]
+        env = {0: 0, 1: 32, 2: 48, 3: 48, 4: 64}[(flags >> 1) & 7]
+        aneis, _ = _wkb_poligonos(blob, 8 + env)
+        out.append((setor, aneis))
+    con.close()
+    return out
+
+
 def main():
     nomes, segs = g.ler_shape_ruas()
     por_nome = {}
@@ -75,14 +124,20 @@ def main():
         bairros.append([f["properties"]["bairro"], out])
     coleta = []
     arq_c = os.path.join(ROOT, "COLETA_BELEM", "COLETA_BELEM")
-    if os.path.exists(arq_c + ".shp"):
-        for a, aneis in zip(*ler_coleta(arq_c)):
-            out = []
-            for anel in aneis:
-                A = np.array([(lo * g.KX, la * g.KY) for la, lo in anel])
-                A = simplificar(A, 2.0)
-                out.append([[round(float(y) / g.KY, 5), round(float(x) / g.KX, 5)] for x, y in A])
-            coleta.append([a["Setor"], out])
+    if os.path.exists(BASE_GPKG):
+        fonte, areas = "base do QGIS", ler_areas_gpkg()
+    elif os.path.exists(arq_c + ".shp"):
+        fonte, areas = "shape COLETA_BELEM", [(a["Setor"], aneis) for a, aneis in zip(*ler_coleta(arq_c))]
+    else:
+        fonte, areas = "nenhuma", []
+    for setor, aneis in areas:
+        out = []
+        for anel in aneis:
+            A = np.array([(lo * g.KX, la * g.KY) for la, lo in anel])
+            A = simplificar(A, 2.0)
+            out.append([[round(float(y) / g.KY, 5), round(float(x) / g.KX, 5)] for x, y in A])
+        coleta.append([setor, out])
+    print("áreas da coleta:", fonte)
     arq = os.path.join(ROOT, "site", "geo", "busca.json")
     with open(arq, "w", encoding="utf-8") as f:
         json.dump({"ruas": ruas, "bairros": bairros, "coleta": coleta}, f, ensure_ascii=False, separators=(",", ":"))

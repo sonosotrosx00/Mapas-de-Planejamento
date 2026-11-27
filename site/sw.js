@@ -19,7 +19,8 @@ var ARQUIVOS_BASE = [
   "vendor/jspdf.umd.min.js",
   "vendor/jspdf.plugin.autotable.min.js",
   "vendor/leaflet/leaflet.js",
-  "vendor/leaflet/leaflet.css"
+  "vendor/leaflet/leaflet.css",
+  "vendor/protomaps-leaflet/protomaps-leaflet.js"
 ];
 
 self.addEventListener("install", function (e) {
@@ -39,6 +40,8 @@ self.addEventListener("fetch", function (e) {
   if (req.method !== "GET") return;
   var url = new URL(req.url);
   if (url.origin !== location.origin) return;
+  // mapa próprio (.pmtiles): o navegador lê só os pedaços que precisa; deixa passar direto
+  if (url.pathname.slice(-8) === ".pmtiles") return;
 
   // Mapas (JPG): usa o que já está guardado; senão baixa e guarda.
   if (url.pathname.indexOf("/mapas/") >= 0) {

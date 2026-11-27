@@ -1,0 +1,9 @@
+# Cabeçalhos para a Cloudflare Pages (o mesmo que o vercel.json faz na Vercel)
+/sw.js
+  Cache-Control: no-cache
+/versao.js
+  Cache-Control: no-cache
+# mapa próprio: lido em pedaços; pode ficar guardado um dia
+/mapa/*
+  Cache-Control: public, max-age=86400
+  Access-Control-Allow-Origin: *

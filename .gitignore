@@ -16,3 +16,10 @@ Planilha Varricao.xlsx
 # arquivos temporários do Excel e relatório de geração parcial
 ~$*
 mymaps_pdf/relatorio_parcial.csv
+# ferramentas baixadas (pmtiles) e camadas intermediárias da base do QGIS (refeitas pelo gerar_base_qgis.py)
+ferramentas/
+base_planejamento/camadas/
+*.gpkg-wal
+*.gpkg-shm
+*.qgz~
+*.qgs~

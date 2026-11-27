@@ -354,6 +354,9 @@
   .end-mapa .aviso { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: rgba(0,0,0,.7); color: #fff;
     padding: 8px 14px; border-radius: 10px; z-index: 500; }
   .end-pino { background: none; border: 0; }
+  .end-rotulo { background: rgba(255,255,255,.9); border: 1px solid #3f9b63; color: #2f5e45; font-weight: 700; font-size: 12px;
+    box-shadow: none; padding: 1px 6px; border-radius: 8px; }
+  .end-rotulo::before { display: none; }
   .end-popup .leaflet-popup-content-wrapper { border-radius: 12px; box-shadow: 0 6px 22px rgba(0,0,0,.22); }
   .end-popup .leaflet-popup-content { margin: 14px 18px; }
   .end-balao { font: 13px/1.5 system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; color: #3d4650; }
@@ -1431,16 +1434,26 @@
     if (!geoCache[op]) geoCache[op] = fetch("geo/" + op + ".json").then(function (r) { if (!r.ok) throw 0; return r.json(); });
     return geoCache[op];
   }
-  // fundo dos mapas: OpenStreetMap (gratuito; pede o crédito na tela e uso moderado)
+  // fundo dos mapas: mapa próprio de Belém (mapa/belem.pmtiles, recorte do OpenStreetMap feito com o
+  // Protomaps, servido pelo próprio site — sem limite de acessos de terceiros). Fora do recorte, ou se a
+  // biblioteca não carregar, usa os mapas do OpenStreetMap.
+  var MAPA_PROPRIO = "mapa/belem.pmtiles";
+  var CREDITO_OSM = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
   function fundoRuas(L) {
-    return L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-      { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' });
+    if (MAPA_PROPRIO && window.protomapsL) {
+      return window.protomapsL.leafletLayer({ url: MAPA_PROPRIO, flavor: "light", lang: "pt", maxZoom: 19,
+        attribution: CREDITO_OSM + ' · <a href="https://protomaps.com" target="_blank" rel="noopener">Protomaps</a>' });
+    }
+    return L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: CREDITO_OSM });
   }
   var leafletPronto = null;
   function carregarLeaflet() {
     if (!leafletPronto) {
       var css = document.createElement("link"); css.rel = "stylesheet"; css.href = "vendor/leaflet/leaflet.css"; document.head.appendChild(css);
-      leafletPronto = carregarScript("vendor/leaflet/leaflet.js");
+      leafletPronto = carregarScript("vendor/leaflet/leaflet.js").then(function () {
+        // desenho do mapa próprio; se falhar, o fundo volta para o OpenStreetMap
+        return carregarScript("vendor/protomaps-leaflet/protomaps-leaflet.js").catch(function () {});
+      });
     }
     return leafletPronto;
   }
@@ -2586,10 +2599,32 @@
         localizar(B, rua, num);
       });
     }
+    // endereço sem localização nos mapas (só nos Correios): mostra as áreas dos setores daquele bairro,
+    // com o número de cada uma; a pessoa toca na área (ou no ponto da casa) e aparece o balão
     function irParaBairro(B, x) {
-      dica.textContent = x.logradouro + " (CEP " + x.cep + ", " + x.bairro + ") não tem localização nos mapas de ruas. Toque no mapa, no local da casa.";
+      var L = window.L, m = cons.mapa;
+      dica.textContent = x.logradouro + " (CEP " + x.cep + ", " + x.bairro + ") não tem localização exata nos mapas. " +
+        "Abaixo estão os setores de coleta do bairro: toque no local da casa para ver o setor.";
+      cons.camada.clearLayers();
       var b = B.bairros.filter(function (y) { return mesmoBairro(y[0], x.bairro); })[0];
-      if (b && cons.mapa) cons.mapa.fitBounds(window.L.latLngBounds(b[1].map(function (pol) { return pol[0]; }).reduce(function (a, c) { return a.concat(c); }, [])), { padding: [20, 20], animate: false });
+      if (!b || !m) return;
+      var anelBairro = b[1].map(function (pol) { return pol[0]; });
+      var dentroBairro = function (q) { return anelBairro.some(function (a) { return emPoligono(q[0], q[1], a); }); };
+      var grupo = [];
+      B.coleta.forEach(function (c) {
+        if (!acharPlano("domiciliar", c[0])) return;
+        // área que entra no bairro: algum ponto dela dentro do bairro, ou algum ponto do bairro dentro dela
+        var toca = c[1].some(function (a) { return a.some(dentroBairro); }) ||
+          anelBairro.some(function (ab) { return ab.some(function (q, i) { return i % 5 === 0 && c[1].some(function (a) { return emPoligono(q[0], q[1], a); }); }); });
+        if (!toca) return;
+        var pol = L.polygon(c[1], { color: "#3f9b63", weight: 2, fillColor: "#7fd19b", fillOpacity: .18 }).addTo(cons.camada);
+        pol.bindTooltip("Setor " + c[0], { permanent: true, direction: "center", className: "end-rotulo" });
+        pol.on("click", function (e) { L.DomEvent.stopPropagation(e); marcar(B, [e.latlng.lat, e.latlng.lng], ""); });
+        grupo.push(pol);
+      });
+      L.polygon(anelBairro, { color: "#5c6979", weight: 2, dashArray: "6 6", fill: false, interactive: false }).addTo(cons.camada);
+      m.invalidateSize();
+      m.fitBounds(L.latLngBounds(anelBairro.reduce(function (a, c) { return a.concat(c); }, [])), { padding: [20, 20], animate: false });
     }
     function localizar(B, rua, num) {
       dica.textContent = "Procurando…";
