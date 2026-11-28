@@ -26,7 +26,7 @@
 | `gerar_geo.py [--so=setor,…]` | desenho de cada setor (linhas) → `geo_setores.json`, arquivos do My Maps |
 | `mapear_vias.py` | trecho de cada via da tabela (botão "Mapa") |
 | `gerar_busca.py` | ruas, bairros e áreas da coleta para a consulta → `site/geo/busca.json` |
-| `gerar_enderecos.py` | endereços do IBGE (CNEFE) para a consulta → `site/geo/end/` |
+| `gerar_enderecos.py` | endereços do IBGE (CNEFE) para a consulta → `site/geo/end/` (inclui `ceps.json`, a busca por CEP) |
 | `gerar_sgi.py` | áreas da coleta para cadastrar no SGI (Mosaro) → `exportar_sgi/` |
 | `gerar_base_qgis.py` | monta as camadas da base do QGIS (só para recriar do zero) |
 | `atualizar_site.py [--subir]` | depois de editar áreas no QGIS: refaz busca.json e exportar_sgi (e publica) |
@@ -36,7 +36,14 @@ Ordem completa (do zero): `gerar_site.py --data` → `gerar_geo.py` → `mapear_
 ## 5. Onde as coisas estão
 - **Site:** `site/` (página única `index.html`). Consulta do morador: `#/endereco` ("Coleta no seu bairro").
 - **Base oficial das áreas:** `base_planejamento/planejamento_belem.gpkg` (abrir `planejamento_belem.qgz` no QGIS). É a fonte das áreas da coleta; não recriar com o gerar_base_qgis.py depois de editar.
-- **Mapa próprio:** `site/mapa/belem.pmtiles` (recorte do OpenStreetMap via Protomaps).
+- **Mapa próprio:** `site/mapa/belem.pmtiles` (recorte do OpenStreetMap via Protomaps), desenhado pelo
+  MapLibre GL (placa de vídeo; `site/vendor/maplibre/`, `site/vendor/pmtiles/`) dentro do Leaflet. Estilo em
+  `site/mapa/estilo.json` (gerado do pacote npm `@protomaps/basemaps` 5.7.2, sabor "light", lang "pt"; fundo
+  trocado para #e2dfda), letras em `site/mapa/fontes/` e ícones em `site/mapa/sprites/` (de
+  protomaps.github.io/basemaps-assets). Aparelho sem WebGL usa o desenho antigo (`vendor/protomaps-leaflet`).
+  Ao trocar algo em `vendor/` ou `mapa/`, suba o número em `site/versao.js` (o app instalado guarda esses arquivos).
+- **Localização ("Usar minha localização"):** espera o GPS melhorar (até 8 s) e recusa leituras com erro acima
+  de 2 km ou fora de Belém (computador sem GPS), pedindo para digitar o endereço ou tocar no mapa.
 - **Publicação:** hoje Vercel; plano de mudar para a Cloudflare Pages (`PUBLICAR_CLOUDFLARE.md`).
 
 ## 6. Decisões já tomadas
@@ -45,6 +52,8 @@ Ordem completa (do zero): `gerar_site.py --data` → `gerar_geo.py` → `mapear_
 - Setores 17.01 e 17.02 (só no shape COLETA_BELEM): fora, por enquanto.
 - Consulta por endereço: só coleta domiciliar (mutirão/varrição podem voltar em `SERVICOS_CONSULTA`).
 - Varrição: área e turno da planilha "Belém Varrição Setores.xlsx".
+- Sem serviços de fora para funcionar: a busca por CEP usa o CEP do cadastro do IBGE (`site/geo/end/ceps.json`), não o ViaCEP.
+  O que ainda é de fora são só botões opcionais: Google (Como chegar, Street View, My Maps), Esri (satélite), WhatsApp.
 
 ## 7. Pendências
 - Mosaro: pedir importação das áreas (`exportar_sgi/`), exportação e acesso à API.
