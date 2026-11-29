@@ -163,6 +163,7 @@
 			if (this.options.className) L.DomUtil.addClass(canvas, this.options.className);
 		},
 		_update: function(e) {
+			if (!this._map || !this._glMap) return; /* mapa já fechado (Mapas do Planejamento) */ 
 			if (!this._map) return;
 			this._offset = this._map.containerPointToLayerPoint([0, 0]);
 			if (this._zooming) return;
@@ -178,12 +179,14 @@
 			});
 		},
 		_pinchZoom: function(e) {
+			if (!this._map || !this._glMap) return; /* mapa já fechado (Mapas do Planejamento) */ 
 			this._glMap.jumpTo({
 				zoom: this._map.getZoom() - 1,
 				center: this._map.getCenter()
 			});
 		},
 		_animateZoom: function(e) {
+			if (!this._map || !this._glMap) return; /* mapa já fechado (Mapas do Planejamento) */ 
 			var scale = this._map.getZoomScale(e.zoom);
 			var padding = this._map.getSize().multiplyBy(this.options.padding * scale);
 			var viewHalf = this.getSize()._divideBy(2);
@@ -195,6 +198,7 @@
 			this._zooming = true;
 		},
 		_zoomEnd: function() {
+			if (!this._map || !this._glMap) return; /* mapa já fechado (Mapas do Planejamento) */ 
 			var scale = this._map.getZoomScale(this._map.getZoom());
 			L.DomUtil.setTransform(this._glMap._actualCanvas, null, scale);
 			this._zooming = false;
@@ -202,6 +206,7 @@
 		},
 		_transitionEnd: function(e) {
 			L.Util.requestAnimFrame(function() {
+				if (!this._map || !this._glMap) return; /* mapa já fechado (Mapas do Planejamento) */ 
 				var zoom = this._map.getZoom();
 				var center = this._map.getCenter();
 				var offset = this._map.latLngToContainerPoint(this._map.getBounds().getNorthWest());
@@ -217,6 +222,7 @@
 			}, this);
 		},
 		_resize: function(e) {
+			if (!this._map || !this._glMap) return; /* mapa já fechado (Mapas do Planejamento) */ 
 			this._transitionEnd(e);
 		}
 	});

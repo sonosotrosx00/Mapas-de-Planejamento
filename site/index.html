@@ -1287,10 +1287,19 @@
     var col = document.querySelector(".col-lista .lista");
     if (col && opAtual) rolagemLista[opAtual] = col.scrollTop;
   }
+  // fecha os mapas da tela que está saindo: cada mapa usa um contexto WebGL e o celular só aguenta
+  // poucos; mapa esquecido aberto faz os outros piscarem/sumirem e pesa a memória
+  function fecharMapasDaTela() {
+    vg.desenho = null;
+    [vg, cons].forEach(function (x) {
+      if (x.mapa) { try { x.mapa.remove(); } catch (e) {} x.mapa = null; }
+    });
+  }
   function rota() {
     guardarPosicao();
     fecharVisor(true);
     fecharMapaGps(true);
+    fecharMapasDaTela();
     var partes = partesRota();
     // setor que não existe (link antigo ou digitado errado): volta para a lista da operação
     if (partes[1] && acharOp(partes[0]) && !acharPlano(partes[0], partes[1])) { location.replace("#/" + partes[0]); return; }
@@ -1503,6 +1512,10 @@
       var gl = carregarMapaGl();   // começa a baixar junto com o Leaflet
       gl.catch(function () {});     // o erro é tratado abaixo
       leafletPronto = carregarScript("vendor/leaflet/leaflet.js").then(function () {
+        // o Leaflet termina a animação de zoom 250 ms depois; se o mapa foi fechado nesse meio-tempo
+        // (trocou de tela), ignora em vez de dar erro
+        var fimZoom = window.L.Map.prototype._onZoomTransitionEnd;
+        window.L.Map.prototype._onZoomTransitionEnd = function () { if (this._mapPane) return fimZoom.apply(this, arguments); };
         // a ponte Leaflet ↔ MapLibre precisa dos dois já carregados
         return gl.then(function (e) {
           return carregarScript("vendor/maplibre/leaflet-maplibre-gl.js").then(function () { mapaGl.estilo = e; });
@@ -2029,7 +2042,7 @@
   // ---- Visão geral ----
   // Mapa com as 10 áreas e os setores do serviço escolhido, e ao lado (no celular, embaixo)
   // um painel com a lista das áreas, os setores da área escolhida e uma busca.
-  var vg = { mapa: null, servico: "domiciliar", area: null, busca: "", camadas: {}, limites: {}, areas: [] };
+  var vg = { mapa: null, servico: "domiciliar", area: null, busca: "", limites: {}, areas: [], desenho: null };
   function telaVisaoGeral() {
     titulo.textContent = "Visão geral";
     var ops = OPERACOES.filter(function (o) { return planos(o.id).length; });
@@ -2053,7 +2066,9 @@
     });
     var inp = document.getElementById("vgBusca");
     inp.oninput = function () { vg.busca = inp.value; desenharPainelVg(); };
-    Promise.all([carregarLeaflet(), carregarAreas(), carregarGeo(vg.servico)]).then(function (r) {
+    var servico = vg.servico;
+    Promise.all([carregarLeaflet(), carregarAreas(), carregarGeo(servico)]).then(function (r) {
+      if (servico !== vg.servico) return;             // trocou de serviço antes de carregar: vale o mais novo
       desenharVisaoGeral(r[1], r[2]);
     }).catch(function (e) {
       if (window.console) console.error(e);
@@ -2067,24 +2082,19 @@
     document.getElementById("vgAviso").hidden = true;
     if (vg.mapa) { vg.mapa.remove(); vg.mapa = null; }
     var mapa = vg.mapa = L.map(el, { preferCanvas: true, zoomControl: true }).setView([-1.40, -48.45], 11);
-    fundoRuas(L).addTo(mapa);
-    var o = acharOp(vg.servico), tudo = [];
-    vg.camadas = {}; vg.cores = {}; vg.limites = {}; vg.areas = areas;
+    var fundo = fundoRuas(L).addTo(mapa);
+    var o = acharOp(vg.servico);
+    vg.limites = {}; vg.areas = areas; vg.listaAtual = null; vg.popAberto = null;
+    // setores: no celular, desenhar milhares de linhas pelo processador (Leaflet) trava a tela a cada zoom;
+    // com o mapa da placa de vídeo (MapLibre), os setores vão junto com as ruas. Sem WebGL: o Leaflet.
+    var gl = fundo.getMaplibreMap && fundo.getMaplibreMap();
+    vg.desenho = gl ? desenhoVgGl(L, mapa, gl, o, geo) : desenhoVgLeaflet(L, mapa, o, geo);
+    var lim = vg.desenho.limites, todos = null;
     planos(o.id).forEach(function (p) {
-      var g = geo[p.h.SETOR];
-      if (!g) return;
-      var cor = corArea(areaDe(o, p)), camadas = [];
-      (g.p || []).forEach(function (P) { camadas.push(L.polygon(P, { color: cor, weight: 1, fillColor: cor, fillOpacity: .28 })); });
-      (g.l || []).forEach(function (Ls) { camadas.push(L.polyline(Ls, { color: cor, weight: o.porArea ? 3 : 1.5, opacity: .9 })); });
-      var grupo = L.featureGroup(camadas).addTo(mapa);
-      grupo.bindPopup(popupSetor(o, p), { maxWidth: 260 });
-      grupo.on("popupopen", function () { destacarSetorVg(p.h.SETOR); });
-      grupo.on("popupclose", function () { realcarSetores(vg.listaAtual); });
-      vg.camadas[p.h.SETOR] = grupo;
-      vg.cores[p.h.SETOR] = cor;
-      var a = areaDe(o, p);
-      if (a === 999) vg.limites[999] = vg.limites[999] ? vg.limites[999].extend(grupo.getBounds()) : L.latLngBounds(grupo.getBounds().getSouthWest(), grupo.getBounds().getNorthEast());
-      tudo.push(grupo);
+      var b = lim[p.h.SETOR];
+      if (!b) return;
+      todos = todos ? todos.extend(b) : L.latLngBounds(b.getSouthWest(), b.getNorthEast());
+      if (areaDe(o, p) === 999) vg.limites[999] = vg.limites[999] ? vg.limites[999].extend(b) : L.latLngBounds(b.getSouthWest(), b.getNorthEast());
     });
     areas.forEach(function (a) {
       var pol = L.polygon(a.p.map(function (r) { return [r]; }), { color: corArea(a.n), weight: 2.5, fill: false, interactive: false }).addTo(mapa);
@@ -2092,12 +2102,148 @@
       L.tooltip({ permanent: true, direction: "center", className: "vg-rotulo", interactive: false })
         .setContent("Área " + a.n).setLatLng(pol.getBounds().getCenter()).addTo(mapa);
     });
-    vg.todos = tudo.length ? L.featureGroup(tudo).getBounds() : L.latLngBounds([[-1.47, -48.52], [-1.05, -48.33]]);
+    vg.todos = todos || L.latLngBounds([[-1.47, -48.52], [-1.05, -48.33]]);
     mapa.on("popupopen", function (e) {
       var b = e.popup.getElement().querySelector("[data-abrir]");
       if (b) b.onclick = function () { abrirSetorDe("#/visao-geral", o.id, b.dataset.abrir); };
     });
     desenharPainelVg(true);
+  }
+  // limites (retângulo) de cada setor, direto das coordenadas
+  function limitesSetores(L, o, geo) {
+    var lim = {};
+    planos(o.id).forEach(function (p) {
+      var g = geo[p.h.SETOR], s = 90, n = -90, w = 180, e = -180;
+      if (!g) return;
+      (g.p || []).concat(g.l || []).forEach(function (P) {
+        for (var i = 0; i < P.length; i++) {
+          var q = P[i];
+          if (q[0] < s) s = q[0];
+          if (q[0] > n) n = q[0];
+          if (q[1] < w) w = q[1];
+          if (q[1] > e) e = q[1];
+        }
+      });
+      if (n >= s) lim[p.h.SETOR] = L.latLngBounds([s, w], [n, e]);
+    });
+    return lim;
+  }
+  // abre o balão do setor; enquanto aberto, o setor fica em destaque (vermelho) e o resto apagado
+  function popupVg(L, mapa, d, o, p, latlng) {
+    var s = p.h.SETOR;
+    var pop = L.popup({ maxWidth: 260 }).setLatLng(latlng).setContent(popupSetor(o, p));
+    pop.on("remove", function () { if (vg.popAberto === s) { vg.popAberto = null; d.realcar(vg.listaAtual); } });
+    pop.openOn(mapa);
+    vg.popAberto = s;
+    d.destacar(s);
+  }
+  // Setores desenhados pelo MapLibre: um desenho por setor (não milhares de linhas soltas); destacar e
+  // apagar é só trocar o "estado" do setor, sem redesenhar. O toque acha o setor embaixo do dedo.
+  function desenhoVgGl(L, mapa, gl, o, geo) {
+    var lim = limitesSetores(L, o, geo), feats = [], setores = [];
+    function inv(q) { return [q[1], q[0]]; }
+    planos(o.id).forEach(function (p) {
+      var s = p.h.SETOR, g = geo[s];
+      if (!g) return;
+      var cor = corArea(areaDe(o, p));
+      setores.push(s);
+      (g.p || []).forEach(function (P) {
+        var anel = P.map(inv);
+        if (anel.length && (anel[0][0] !== anel[anel.length - 1][0] || anel[0][1] !== anel[anel.length - 1][1])) anel.push(anel[0]);
+        feats.push({ type: "Feature", properties: { s: s, cor: cor, k: "p" }, geometry: { type: "Polygon", coordinates: [anel] } });
+      });
+      if ((g.l || []).length) feats.push({ type: "Feature", properties: { s: s, cor: cor, k: "l" },
+        geometry: { type: "MultiLineString", coordinates: g.l.map(function (Ls) { return Ls.map(inv); }) } });
+    });
+    var largura = o.porArea ? 3 : 1.5, pronto = false, querLista = null, querDestaque = null;
+    var DEST = ["boolean", ["feature-state", "d"], false], APAG = ["boolean", ["feature-state", "x"], false];
+    function montar() {
+      if (pronto || !gl.getStyle()) return;
+      ["vg-dest", "vg-lin", "vg-borda", "vg-pol"].forEach(function (id) { if (gl.getLayer(id)) gl.removeLayer(id); });
+      if (gl.getSource("vg")) gl.removeSource("vg");
+      gl.addSource("vg", { type: "geojson", data: { type: "FeatureCollection", features: feats }, promoteId: "s", tolerance: 0.25 });
+      gl.addLayer({ id: "vg-pol", type: "fill", source: "vg", filter: ["==", ["get", "k"], "p"],
+        paint: { "fill-color": ["case", DEST, "#e02a2a", ["get", "cor"]], "fill-opacity": ["case", DEST, .18, APAG, .05, .28] } });
+      gl.addLayer({ id: "vg-borda", type: "line", source: "vg", filter: ["==", ["get", "k"], "p"],
+        paint: { "line-color": ["case", DEST, "#e02a2a", ["get", "cor"]], "line-width": ["case", DEST, 2, 1], "line-opacity": ["case", DEST, 1, APAG, .15, .9] } });
+      gl.addLayer({ id: "vg-lin", type: "line", source: "vg", filter: ["==", ["get", "k"], "l"], layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": ["get", "cor"], "line-width": largura, "line-opacity": ["case", DEST, 0, APAG, .15, .9] } });
+      // o setor em destaque fica por cima de todos
+      gl.addLayer({ id: "vg-dest", type: "line", source: "vg", filter: ["all", ["==", ["get", "k"], "l"], ["==", ["get", "s"], ""]],
+        layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#e02a2a", "line-width": 5 } });
+      pronto = true;
+      aplicar();
+    }
+    function aplicar() {
+      if (!pronto || gl._removed || !gl.style || vg.desenho !== d) return;   // carregando, ou já fechado (saiu da tela)
+      var set = {};
+      (querLista || []).forEach(function (p) { set[p.h.SETOR] = 1; });
+      setores.forEach(function (s) {
+        gl.setFeatureState({ source: "vg", id: s }, querDestaque
+          ? { d: s === querDestaque, x: s !== querDestaque }
+          : { d: false, x: !!querLista && !set[s] });
+      });
+      gl.setFilter("vg-dest", ["all", ["==", ["get", "k"], "l"], ["==", ["get", "s"], querDestaque || ""]]);
+    }
+    var d = {
+      limites: lim,
+      realcar: function (lista) { vg.listaAtual = lista; querLista = lista; querDestaque = null; aplicar(); },
+      destacar: function (s) { querDestaque = s; aplicar(); },
+      popup: function (s, latlng) { var p = acharPlano(o.id, s); if (p) popupVg(L, mapa, d, o, p, latlng || lim[s].getCenter()); }
+    };
+    if (gl.isStyleLoaded()) montar(); else gl.once("load", montar);
+    // toque/clique: o setor embaixo do dedo (com folga de 10 px), linha antes de área
+    mapa.on("click", function (e) {
+      if (!pronto) return;
+      var c = gl.project([e.latlng.lng, e.latlng.lat]), f = 10;
+      var achou = gl.queryRenderedFeatures([[c.x - f, c.y - f], [c.x + f, c.y + f]], { layers: ["vg-dest", "vg-lin", "vg-pol"] });
+      achou.sort(function (a, b) { return (a.properties.k === "l" ? 0 : 1) - (b.properties.k === "l" ? 0 : 1); });
+      if (achou.length) d.popup(achou[0].properties.s, e.latlng);
+    });
+    return d;
+  }
+  // Sem WebGL: os setores como linhas do Leaflet (o jeito antigo)
+  function desenhoVgLeaflet(L, mapa, o, geo) {
+    var camadas = {}, cores = {}, lim = {};
+    var d = {
+      limites: lim,
+      realcar: function (lista) {
+        var set = {};
+        vg.listaAtual = lista;
+        (lista || []).forEach(function (p) { set[p.h.SETOR] = 1; });
+        Object.keys(camadas).forEach(function (s) {
+          var on = !lista || set[s];
+          camadas[s].eachLayer(function (c) {
+            var linha = !(c instanceof L.Polygon);
+            c.setStyle({ color: cores[s], fillColor: cores[s], opacity: on ? .9 : .15, fillOpacity: on ? .28 : .05,
+              weight: linha ? (o.porArea ? 3 : 1.5) : 1 });
+          });
+        });
+      },
+      destacar: function (setor) {
+        Object.keys(camadas).forEach(function (s) {
+          var on = s === setor;
+          camadas[s].eachLayer(function (c) {
+            var poli = c instanceof L.Polygon;
+            c.setStyle(on ? { color: "#e02a2a", fillColor: "#e02a2a", opacity: 1, fillOpacity: poli ? .18 : 0, weight: poli ? 2 : 5 }
+                          : { color: cores[s], fillColor: cores[s], opacity: .15, fillOpacity: .04 });
+          });
+          if (on) camadas[s].bringToFront();
+        });
+      },
+      popup: function (s, latlng) { var p = acharPlano(o.id, s); if (p) popupVg(L, mapa, d, o, p, latlng || lim[s].getCenter()); }
+    };
+    planos(o.id).forEach(function (p) {
+      var g = geo[p.h.SETOR];
+      if (!g) return;
+      var cor = corArea(areaDe(o, p)), cs = [];
+      (g.p || []).forEach(function (P) { cs.push(L.polygon(P, { color: cor, weight: 1, fillColor: cor, fillOpacity: .28 })); });
+      (g.l || []).forEach(function (Ls) { cs.push(L.polyline(Ls, { color: cor, weight: o.porArea ? 3 : 1.5, opacity: .9 })); });
+      var grupo = L.featureGroup(cs).addTo(mapa);
+      grupo.on("click", function (e) { L.DomEvent.stopPropagation(e); d.popup(p.h.SETOR, e.latlng); });
+      camadas[p.h.SETOR] = grupo; cores[p.h.SETOR] = cor; lim[p.h.SETOR] = grupo.getBounds();
+    });
+    return d;
   }
   function popupSetor(o, p) {
     return '<div class="vg-pop"><b>' + (o.porArea ? "" : "Setor ") + esc(p.h.SETOR) + '</b><small>' + o.nome +
@@ -2105,37 +2251,11 @@
         return "<tr><th>" + l[0] + "</th><td>" + esc(l[1]) + "</td></tr>";
       }).join("") + '</table><button data-abrir="' + esc(p.h.SETOR) + '">Abrir setor</button></div>';
   }
-  // deixa em destaque só os setores da lista (os outros ficam apagados)
-  function realcarSetores(lista) {
-    var o = acharOp(vg.servico), set = {};
-    vg.listaAtual = lista;
-    (lista || []).forEach(function (p) { set[p.h.SETOR] = 1; });
-    Object.keys(vg.camadas).forEach(function (s) {
-      var on = !lista || set[s];
-      vg.camadas[s].eachLayer(function (c) {
-        var linha = !c.getLatLngs || !(c instanceof window.L.Polygon);
-        c.setStyle({ color: vg.cores[s], fillColor: vg.cores[s], opacity: on ? .9 : .15, fillOpacity: on ? .28 : .05,
-          weight: linha ? (o.porArea ? 3 : 1.5) : 1 });
-      });
-    });
-  }
-  // setor escolhido: ruas em vermelho e mais grossas; o resto fica apagado
-  function destacarSetorVg(setor) {
-    Object.keys(vg.camadas).forEach(function (s) {
-      var on = s === setor;
-      vg.camadas[s].eachLayer(function (c) {
-        var poli = c instanceof window.L.Polygon;
-        c.setStyle(on ? { color: "#e02a2a", fillColor: "#e02a2a", opacity: 1, fillOpacity: poli ? .18 : 0, weight: poli ? 2 : 5 }
-                      : { color: vg.cores[s], fillColor: vg.cores[s], opacity: .15, fillOpacity: .04 });
-      });
-      if (on) vg.camadas[s].bringToFront();
-    });
-  }
   function focarSetor(setor) {
-    var g = vg.camadas[setor];
-    if (!g || !vg.mapa) return;
-    vg.mapa.fitBounds(g.getBounds(), { padding: [30, 30], maxZoom: 16 });
-    g.openPopup(g.getBounds().getCenter());
+    var b = vg.desenho && vg.desenho.limites[setor];
+    if (!b || !vg.mapa) return;
+    vg.mapa.fitBounds(b, { padding: [30, 30], maxZoom: 16 });
+    vg.desenho.popup(setor, b.getCenter());
     if (window.innerWidth < 900) document.getElementById("vgMapa").scrollIntoView({ block: "center", behavior: "smooth" });
   }
   function linhaSetorVg(o, p, extra) {
@@ -2160,10 +2280,12 @@
           var rua = x.l.length && f.resto ? marcar(x.p.vias[x.l[0]].filter(function (c) { return norm(c).indexOf(f.resto) >= 0; })[0] || x.p.vias[x.l[0]][0], f.resto) : "";
           return linhaSetorVg(o, x.p, rua);
         }).join("");
-      if (achados.length && vg.camadas[achados[0].p.h.SETOR]) {
-        var L = window.L, grupos = achados.map(function (x) { return vg.camadas[x.p.h.SETOR]; }).filter(Boolean);
-        if (grupos.length) vg.mapa.fitBounds(L.featureGroup(grupos).getBounds(), { padding: [20, 20], maxZoom: 16 });
-      }
+      var juntos = null;
+      achados.forEach(function (x) {
+        var b = vg.desenho.limites[x.p.h.SETOR];
+        if (b) juntos = juntos ? juntos.extend(b) : window.L.latLngBounds(b.getSouthWest(), b.getNorthEast());
+      });
+      if (juntos) vg.mapa.fitBounds(juntos, { padding: [20, 20], maxZoom: 16 });
     } else if (vg.area) {
       var a = vg.area, info = vg.areas.filter(function (x) { return x.n === a; })[0];
       lista = planos(o.id).filter(function (p) { return areaDe(o, p) === a; });
@@ -2181,11 +2303,10 @@
           (x.km2 ? '<em>' + x.km2.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + ' km²</em>' : "") + '</span>' +
           '<small>' + (cont[x.n] || 0) + (cont[x.n] === 1 ? " setor" : " setores") + '</small>' + svg("seta", 18) + '</button>';
       }).join("");
-      if (!inicio) vg.mapa.fitBounds(vg.todos, { padding: [10, 10] });
-      else vg.mapa.fitBounds(vg.todos, { padding: [10, 10] });
+      vg.mapa.fitBounds(vg.todos, { padding: [10, 10] });
     }
     el.innerHTML = h || '<div class="vazio">Nenhum setor encontrado.</div>';
-    realcarSetores(lista);
+    vg.desenho.realcar(lista);
     el.querySelectorAll("[data-area]").forEach(function (b) {
       b.onclick = function () { vg.area = +b.dataset.area; desenharPainelVg(); el.closest(".vg-painel").scrollTop = 0; };
     });

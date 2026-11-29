@@ -42,6 +42,10 @@ Ordem completa (do zero): `gerar_site.py --data` → `gerar_geo.py` → `mapear_
   trocado para #e2dfda), letras em `site/mapa/fontes/` e ícones em `site/mapa/sprites/` (de
   protomaps.github.io/basemaps-assets). Aparelho sem WebGL usa o desenho antigo (`vendor/protomaps-leaflet`).
   Ao trocar algo em `vendor/` ou `mapa/`, suba o número em `site/versao.js` (o app instalado guarda esses arquivos).
+  `vendor/maplibre/leaflet-maplibre-gl.js` tem uma correção nossa (não atualizar sem refazê-la): ignora eventos
+  de um mapa já fechado. Na visão geral, os setores são desenhados pelo MapLibre (um desenho por setor), não
+  pelo Leaflet: milhares de linhas no Leaflet travavam o celular. Ao trocar de tela, os mapas são fechados
+  (`fecharMapasDaTela`): o celular só aguenta poucos mapas WebGL abertos.
 - **Localização ("Usar minha localização"):** espera o GPS melhorar (até 8 s) e recusa leituras com erro acima
   de 2 km ou fora de Belém (computador sem GPS), pedindo para digitar o endereço ou tocar no mapa.
 - **Publicação:** hoje Vercel; plano de mudar para a Cloudflare Pages (`PUBLICAR_CLOUDFLARE.md`).
