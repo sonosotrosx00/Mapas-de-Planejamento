@@ -20,7 +20,12 @@ var ARQUIVOS_BASE = [
   "vendor/jspdf.plugin.autotable.min.js",
   "vendor/leaflet/leaflet.js",
   "vendor/leaflet/leaflet.css",
-  "vendor/protomaps-leaflet/protomaps-leaflet.js"
+  "vendor/protomaps-leaflet/protomaps-leaflet.js",
+  "vendor/maplibre/maplibre-gl.js",
+  "vendor/maplibre/maplibre-gl.css",
+  "vendor/maplibre/leaflet-maplibre-gl.js",
+  "vendor/pmtiles/pmtiles.js",
+  "mapa/estilo.json"
 ];
 
 self.addEventListener("install", function (e) {
@@ -47,6 +52,20 @@ self.addEventListener("fetch", function (e) {
   if (url.pathname.indexOf("/mapas/") >= 0) {
     e.respondWith(caches.open(MAPAS).then(function (c) {
       return c.match(req).then(function (r) {
+        return r || fetch(req).then(function (resp) {
+          if (resp.ok) c.put(req, resp.clone());
+          return resp;
+        });
+      });
+    }));
+    return;
+  }
+
+  // Bibliotecas (vendor/) e estilo/letras/ícones do mapa (mapa/): não mudam entre versões; usa o que está
+  // guardado (abre o mapa mais rápido, inclusive com internet ruim). Mudou algum? troque VERSAO_SITE.
+  if (url.pathname.indexOf("/vendor/") >= 0 || url.pathname.indexOf("/mapa/") >= 0) {
+    e.respondWith(caches.open(BASE).then(function (c) {
+      return c.match(req, { ignoreSearch: true }).then(function (r) {
         return r || fetch(req).then(function (resp) {
           if (resp.ok) c.put(req, resp.clone());
           return resp;
