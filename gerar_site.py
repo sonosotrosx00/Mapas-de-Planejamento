@@ -13,7 +13,7 @@ O PDF do setor é montado no próprio aparelho (mapa + página com as vias).
 Requer: pip install pymupdf pillow
 """
 import hashlib, json, math, os, re, sys
-from corrigir_vias import corrigir_via
+from corrigir_vias import corrigir_via, NOMES_ERRADOS_NA_ORIGEM
 import pymupdf as fitz
 from PIL import Image
 
@@ -193,6 +193,44 @@ def table(page, lig, op="domiciliar"):
     return out
 
 
+FONTE_CALIBRI = r"C:\Windows\Fonts\calibri.ttf"
+
+
+def corrigir_rotulos(page, trocas):
+    """Troca, no próprio mapa do PDF, os rótulos de rua com nome errado (ex.: "Passagem Lindoleo Color"):
+    apaga só as letras daquele rótulo (o desenho fica) e escreve o nome certo no mesmo lugar, com a mesma
+    fonte, tamanho, cor e inclinação. Devolve quantos rótulos trocou."""
+    alvos = []
+    for b in page.get_text("rawdict")["blocks"]:
+        for l in b.get("lines", []):
+            texto = "".join(ch["c"] for s in l["spans"] for ch in s["chars"])
+            certo = trocas.get(texto.strip())
+            if not certo:
+                continue
+            s0 = l["spans"][0]
+            alvos.append((l, s0, certo))
+    if not alvos:
+        return 0
+    for l, s0, certo in alvos:
+        for s in l["spans"]:
+            for ch in s["chars"]:
+                page.add_redact_annot(fitz.Rect(ch["bbox"]))
+    page.apply_redactions(images=fitz.PDF_REDACT_IMAGE_NONE, graphics=fitz.PDF_REDACT_LINE_ART_NONE,
+                          text=fitz.PDF_REDACT_TEXT_REMOVE)
+    usar_calibri = os.path.exists(FONTE_CALIBRI)
+    if usar_calibri:
+        page.insert_font(fontname="calibri_corr", fontfile=FONTE_CALIBRI)
+    for l, s0, certo in alvos:
+        dx, dy = l["dir"]
+        ang = math.degrees(math.atan2(-dy, dx))            # sentido da linha (y do PDF cresce para baixo)
+        c = s0["color"]
+        cor = ((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255
+        orig = fitz.Point(s0["origin"])
+        page.insert_text(orig, certo, fontsize=s0["size"], fontname="calibri_corr" if usar_calibri else "helv",
+                         color=cor, morph=(orig, fitz.Matrix(ang)))
+    return len(alvos)
+
+
 def salvar_jpg(pix_img, caminho, largura=None, qualidade=85):
     im = pix_img
     if largura:
@@ -358,11 +396,13 @@ for op, fname, lig in OPS:
         img = f"mapas/{op}/{slug}.jpg"
         prev = f"mapas/{op}/{slug}-p.jpg"
         if not ONLY_DATA:
-            precisa = REFAZER or not os.path.exists(os.path.join(OUT, img)) or not os.path.exists(os.path.join(OUT, prev))
+            # nome de rua errado escrito no mapa do PDF: corrige o rótulo e refaz a imagem
+            trocou = corrigir_rotulos(p, NOMES_ERRADOS_NA_ORIGEM)
+            precisa = REFAZER or trocou or not os.path.exists(os.path.join(OUT, img)) or not os.path.exists(os.path.join(OUT, prev))
             if precisa:
                 pix = p.get_pixmap(matrix=fitz.Matrix(4, 4))
                 im = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
-                if REFAZER or not os.path.exists(os.path.join(OUT, img)):
+                if REFAZER or trocou or not os.path.exists(os.path.join(OUT, img)):
                     salvar_jpg(im, os.path.join(OUT, img))
                 salvar_jpg(im, os.path.join(OUT, prev), largura=1400, qualidade=80)
         md5 = hashlib.md5()

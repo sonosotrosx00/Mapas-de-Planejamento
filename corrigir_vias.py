@@ -20,6 +20,14 @@ TROCAS = {
     "Passagem São Luis": "Passagem São Luís", "Viela São Luis": "Viela São Luís",
 }
 
+# Nomes errados na ORIGEM (shape de ruas da operação e, por consequência, nos PDFs): corrigidos em tudo —
+# tabelas de vias, base de ruas (busca/mapeamento) e rótulos escritos nas imagens dos mapas.
+# Conferido com os Correios (ViaCEP) e com o cadastro de endereços do IBGE (CNEFE 2022).
+NOMES_ERRADOS_NA_ORIGEM = {
+    "Passagem Lindoleo Color": "Passagem Lindolfo Collor",       # CEP 66095-310, Marco (Correios e IBGE)
+}
+TROCAS.update(NOMES_ERRADOS_NA_ORIGEM)
+
 def _norm(s):
     return unicodedata.normalize("NFD", s).encode("ascii", "ignore").decode().lower()
 
