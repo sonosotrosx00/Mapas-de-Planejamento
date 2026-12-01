@@ -92,11 +92,20 @@ def ler_areas_gpkg(arq=BASE_GPKG, camada="coleta_setores"):
     con = sqlite3.connect(arq)
     col = con.execute("select column_name from gpkg_geometry_columns where table_name=?", (camada,)).fetchone()[0]
     out = []
-    for setor, blob in con.execute(f'select setor, "{col}" from "{camada}" where "{col}" is not null'):
+    cols = [r[1] for r in con.execute(f'pragma table_info("{camada}")')]
+    extra = all(c in cols for c in ("no_pdf", "dias", "horario", "turno", "frequencia", "tipo"))
+    sql = f'select setor, "{col}"' + (", no_pdf, dias, horario, turno, frequencia, tipo" if extra else "") + f' from "{camada}" where "{col}" is not null'
+    for linha in con.execute(sql):
+        setor, blob = linha[0], linha[1]
         flags = blob[3]
         env = {0: 0, 1: 32, 2: 48, 3: 48, 4: 64}[(flags >> 1) & 7]
         aneis, _ = _wkb_poligonos(blob, 8 + env)
-        out.append((setor, aneis))
+        info = None
+        # setor que não está no PDF (ex.: 17.01 e 17.02, difícil acesso): a consulta usa os dados da base
+        # (vindos do shape COLETA_BELEM): dias, horário, turno, frequência e tipo
+        if extra and str(linha[2]).strip().lower() in ("não", "nao", "n"):
+            info = {"dias": linha[3], "horario": linha[4], "turno": linha[5], "frequencia": linha[6], "tipo": linha[7]}
+        out.append((setor, aneis, info))
     con.close()
     return out
 
@@ -127,16 +136,16 @@ def main():
     if os.path.exists(BASE_GPKG):
         fonte, areas = "base do QGIS", ler_areas_gpkg()
     elif os.path.exists(arq_c + ".shp"):
-        fonte, areas = "shape COLETA_BELEM", [(a["Setor"], aneis) for a, aneis in zip(*ler_coleta(arq_c))]
+        fonte, areas = "shape COLETA_BELEM", [(a["Setor"], aneis, None) for a, aneis in zip(*ler_coleta(arq_c))]
     else:
         fonte, areas = "nenhuma", []
-    for setor, aneis in areas:
+    for setor, aneis, info in areas:
         out = []
         for anel in aneis:
             A = np.array([(lo * g.KX, la * g.KY) for la, lo in anel])
             A = simplificar(A, 2.0)
             out.append([[round(float(y) / g.KY, 5), round(float(x) / g.KX, 5)] for x, y in A])
-        coleta.append([setor, out])
+        coleta.append([setor, out] + ([info] if info else []))
     print("áreas da coleta:", fonte)
     arq = os.path.join(ROOT, "site", "geo", "busca.json")
     with open(arq, "w", encoding="utf-8") as f:

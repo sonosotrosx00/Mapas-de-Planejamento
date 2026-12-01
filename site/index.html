@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Mapas do Planejamento — Belém Limpa</title>
+<title>Planos de Trabalho — Belém Limpa</title>
 <meta name="description" content="Mapas de Coleta Domiciliar e Mutirão — Belém Limpa">
 <meta name="theme-color" content="#ffffff">
 <link rel="manifest" href="manifest.webmanifest">
@@ -167,8 +167,11 @@
   .op .qtd { font-size: 14px; color: var(--suave); display: block; min-height: 20px; }
   .op .seta { margin-left: auto; color: var(--verde); }
   .op .qtd:empty { display: none; }
+  .op .desc { font-size: 13px; font-weight: 700; color: var(--texto); display: block; margin: 1px 0 2px; }
   .op[disabled] { background: var(--off); color: var(--off-txt); box-shadow: none; cursor: default; opacity: .7; }
   .op[disabled] .ic { background: var(--off-ic); color: var(--off-txt); }
+
+  .mapa-area { position: relative; z-index: 0; isolation: isolate; height: 300px; border-radius: 14px; overflow: hidden; border: 1px solid var(--linha); cursor: pointer; margin-bottom: 8px; background: var(--cartao-2); }
 
   /* ---------- Rodapé ---------- */
   .rodape { padding: 8px 16px calc(env(safe-area-inset-bottom) + 16px); }
@@ -327,9 +330,12 @@
 
   /* Voltar ao topo */
   /* Visão geral, bairros, atalhos da tela inicial */
-  .atalhos-home { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+  .atalhos-home { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-top: 14px; }
   .atalhos-home .op { height: 84px; padding: 0 14px; gap: 12px; }
   .atalhos-home .end-atalho { grid-column: 1 / -1; }
+  .atalhos-home .op { height: auto; min-height: 84px; padding: 12px 14px; }
+  .atalhos-home .op > span:last-child { min-width: 0; }
+  .operacoes .op { height: auto; min-height: 96px; padding-top: 12px; padding-bottom: 12px; }
   /* Consulta por endereço (coleta no seu bairro) */
   .endereco .end-titulo { margin: 6px 0 4px; font-size: 26px; color: var(--titulo); }
   .endereco .end-sub { margin: 0 0 14px; color: var(--suave); font-size: 15px; }
@@ -367,7 +373,7 @@
   @media (max-width: 600px) { .end-bt { flex: 1 1 auto; justify-content: center; } .end-sugestoes { top: 130px; } }
   @media (min-width: 900px) { .end-mapa { height: calc(100vh - 290px); min-height: 440px; } }
   .atalhos-home .op .ic { width: 44px; height: 44px; flex-basis: 44px; border-radius: 12px; }
-  .atalhos-home .op .nome { font-size: 15px; white-space: nowrap; }
+  .atalhos-home .op .nome { font-size: 15px; white-space: normal; overflow-wrap: break-word; line-height: 1.2; }
   .vg-mapa { position: relative; height: 52vh; min-height: 300px; border-radius: 14px; overflow: hidden; border: 1px solid var(--linha); background: #e9edf2; }
   #vgMapa { position: absolute; inset: 0; }
   .vg-mapa .aviso { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: rgba(0,0,0,.7); color: #fff;
@@ -644,7 +650,7 @@
   var OPERACOES = [
     { id: "domiciliar", nome: "Domiciliar", icone: "caminhao", areaOpcional: true,
       campos: ["PLANO", "SETOR", "FREQUÊNCIA", "DIAS DE SERVIÇO", "TURNO", "HORÁRIO"] },
-    { id: "mutirao", nome: "Mutirão", icone: "ferramentas", porArea: true,
+    { id: "mutirao", nome: "Mutirão", icone: "ferramentas", porArea: true, desc: "Capinação, Raspagem e Roçagem",
       campos: ["PLANO", "SETOR", "ÁREA", "EQUIPE", "FREQUÊNCIA", "SEMANA DE EXECUÇÃO", "TURNO", "HORÁRIO"] },
     { id: "varricao", nome: "Varrição", icone: "vassoura", areaOpcional: true,
       campos: ["PLANO", "SETOR", "FREQUÊNCIA", "DIAS DE SERVIÇO", "TURNO", "HORÁRIO"] }
@@ -959,6 +965,7 @@
   function urlsDe(lista) {
     var u = [];
     lista.forEach(function (p) {
+      if (!p.img) return;
       u.push(new URL(urlMapa(p), location.href).href);
       if (p.prev) u.push(new URL(urlMapa(p, "prev"), location.href).href);
     });
@@ -1009,18 +1016,20 @@
   function telaInicio() {
     titulo.textContent = "";
     var h = '<section class="inicio">' +
-      '<h1>Mapas do Planejamento</h1><div class="operacoes">';
+      '<h1>Planos de Trabalho</h1><div class="operacoes">';
     OPERACOES.forEach(function (o) {
       var n = planos(o.id).length;
       h += '<button class="op" ' + (n ? 'data-op="' + o.id + '"' : "disabled") + '>' +
         '<span class="ic">' + svg(o.icone, 34) + '</span>' +
-        '<span><span class="nome">' + o.nome + '</span><span class="qtd">' + (n ? n + " setores" : "") + '</span></span>' +
+        // Mutirão: os serviços em destaque, depois a quantidade de setores e o nome "Mutirão"
+        '<span><span class="nome">' + esc(o.desc || o.nome) + '</span><span class="qtd">' + (n ? n + " setores" : "") + '</span>' +
+        (o.desc ? '<span class="desc">' + esc(o.nome) + '</span>' : "") + '</span>' +
         (n ? svg("seta", 24).replace("<svg", '<svg class="seta"') : "") + '</button>';
     });
     h += '</div><div class="atalhos-home">' +
-      '<button class="op end-atalho" data-ir="#/endereco"><span class="ic">' + svg("lupa", 26) + '</span><span><span class="nome">Coleta no seu bairro</span><span class="qtd">Consulta por endereço</span></span></button>' +
-      '<button class="op" data-ir="#/visao-geral"><span class="ic">' + svg("mapa", 26) + '</span><span><span class="nome">Visão geral</span><span class="qtd">10 áreas</span></span></button>' +
-      '<button class="op" data-ir="#/bairros"><span class="ic">' + svg("local", 26) + '</span><span><span class="nome">Bairros</span><span class="qtd">Consulta</span></span></button>';
+      '<button class="op end-atalho" data-ir="#/endereco"><span class="ic">' + svg("lupa", 26) + '</span><span><span class="nome">Encontre o horário de coleta domiciliar</span><span class="qtd">Consulta por endereço</span></span></button>' +
+      '<button class="op" data-ir="#/visao-geral"><span class="ic">' + svg("mapa", 26) + '</span><span><span class="nome">Áreas de Zeladoria Urbana</span><span class="qtd">10 áreas</span></span></button>' +
+      '<button class="op" data-ir="#/bairros"><span class="ic">' + svg("local", 26) + '</span><span><span class="nome">Serviços por bairro</span><span class="qtd">Consulta</span></span></button>';
     h += '</div></section>';
     app.innerHTML = h;
     app.querySelectorAll("[data-op]").forEach(function (b) {
@@ -1051,7 +1060,7 @@
     app.innerHTML =
       '<div class="layout' + (p ? " com-detalhe" : "") + '">' +
         '<div class="col-lista">' +
-          '<div class="cab-op"><span class="ic">' + svg(o.icone, 30) + '</span><div><h2>' + o.nome + '</h2><p>' + planos(id).length + ' setores</p></div></div>' +
+          '<div class="cab-op"><span class="ic">' + svg(o.icone, 30) + '</span><div><h2>' + o.nome + '</h2><p>' + (o.desc ? esc(o.desc) + " · " : "") + planos(id).length + ' setores</p></div></div>' +
           '<div class="busca-wrap">' + svg("lupa", 18) + '<input class="busca" id="busca" type="search" enterkeyhint="search" placeholder="Buscar" autocomplete="off" value="' + esc(estado.busca[id] || "") + '"></div>' +
           '<p class="dica">' + dica + '</p>' +
           (o.areaOpcional ? '<div class="seg-modo" id="segModo" role="tablist"></div>' : "") +
@@ -1229,28 +1238,32 @@
       '<div class="cab"><h2>Setor ' + esc(h.SETOR) + '</h2></div>' +
       '<dl class="info">' + info + '</dl>' +
       '<section class="bloco"><h3>Mapa</h3>' +
-        '<button class="mapa-mini" id="abrirMapa" aria-label="Ampliar mapa"><img src="' + esc(urlMapa(p, p.prev ? "prev" : "img")) + '" alt="Mapa do setor ' + esc(h.SETOR) + '"></button>' +
+        (p.img ? '<button class="mapa-mini" id="abrirMapa" aria-label="Ampliar mapa"><img src="' + esc(urlMapa(p, p.prev ? "prev" : "img")) + '" alt="Mapa do setor ' + esc(h.SETOR) + '"></button>'
+          : '<div class="mapa-area" id="mapaArea" role="img" aria-label="Área do setor ' + esc(h.SETOR) + '"></div>' +
+            '<p class="dica">Setor de ' + esc((p.tipo || "difícil acesso").toLowerCase()) + ': não está no PDF do planejamento. O desenho é a área do shape COLETA_BELEM; não há lista de vias.</p>') +
         '<div class="acoes">' +
-          '<button class="btn pri" id="ampliar">' + svg("ampliar") + 'Ampliar</button>' +
+          (p.img ? '<button class="btn pri" id="ampliar">' + svg("ampliar") + 'Ampliar</button>' +
           '<button class="btn" id="baixarPdf">' + svg("arqbaixar") + 'Baixar PDF</button>' +
           '<button class="btn" id="baixarJpg">' + svg("imagem") + 'Baixar imagem</button>' +
-          '<button class="btn" id="baixarHtml">' + svg("codigo") + 'Baixar setor (HTML)</button>' +
+          '<button class="btn" id="baixarHtml">' + svg("codigo") + 'Baixar setor (HTML)</button>' : "") +
           (EXTRAS.mapaGps && p.geo ? '<button class="btn" id="mapaGpsBtn">' + svg("gps") + 'Mapa com GPS</button>' : "") +
           (EXTRAS.comoChegar && p.ir ? '<button class="btn" id="chegarBtn">' + svg("navegar") + 'Como chegar</button>' : "") +
           (EXTRAS.compartilhar ? '<button class="btn" id="partilharBtn">' + svg("partilhar") + 'Compartilhar</button>' : "") +
           (mm ? '<a class="btn" href="' + esc(mm) + '" target="_blank" rel="noopener">' + svg("mapa") + 'Abrir no My Maps</a>' : "") +
         '</div>' +
       '</section>' +
-      '<section class="bloco"><h3>Vias atendidas (' + p.vias.length + ')</h3>' +
+      (p.soArea ? "" : '<section class="bloco"><h3>Vias atendidas (' + p.vias.length + ')</h3>' +
         '<table class="vias"><thead><tr><th>Via atendida</th><th>Trecho inicial</th><th>Trecho final</th>' + (temLado(p) ? "<th>Lado</th>" : "") + (EXTRAS.viasNoMapa && EXTRAS.mapaGps && p.geo ? "<th></th>" : "") + '</tr></thead><tbody>' + linhas + '</tbody></table>' +
-      '</section>';
+      '</section>');
 
-    var abrir = function () { abrirVisor(o, p, "Setor " + h.SETOR, base); };
-    document.getElementById("abrirMapa").onclick = abrir;
-    document.getElementById("ampliar").onclick = abrir;
-    document.getElementById("baixarPdf").onclick = function () { baixarPdf(o, p, this); };
-    document.getElementById("baixarJpg").onclick = function () { baixar(urlMapa(p), base + ".jpg", this); };
-    document.getElementById("baixarHtml").onclick = function () { baixarHtml(o, p, this); };
+    if (p.img) {
+      var abrir = function () { abrirVisor(o, p, "Setor " + h.SETOR, base); };
+      document.getElementById("abrirMapa").onclick = abrir;
+      document.getElementById("ampliar").onclick = abrir;
+      document.getElementById("baixarPdf").onclick = function () { baixarPdf(o, p, this); };
+      document.getElementById("baixarJpg").onclick = function () { baixar(urlMapa(p), base + ".jpg", this); };
+      document.getElementById("baixarHtml").onclick = function () { baixarHtml(o, p, this); };
+    } else desenharMapaArea(o, p);
     var bGps = document.getElementById("mapaGpsBtn");
     if (bGps) bGps.onclick = function () { abrirMapaGps(o, p); };
     var bChegar = document.getElementById("chegarBtn");
@@ -1272,6 +1285,22 @@
     }
     var bPart = document.getElementById("partilharBtn");
     if (bPart) bPart.onclick = function () { compartilhar(o, p); };
+  }
+
+  // mapa pequeno com a área do setor (setores sem mapa do PDF: 17.01 e 17.02, difícil acesso)
+  function desenharMapaArea(o, p) {
+    var el = document.getElementById("mapaArea");
+    Promise.all([carregarLeaflet(), carregarGeo(o.id)]).then(function (r) {
+      var L = window.L, g = r[1][p.h.SETOR];
+      if (!el.isConnected || !g) return;
+      var m = L.map(el, { zoomControl: false, attributionControl: true, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false, boxZoom: false, keyboard: false });
+      fundoRuas(L).addTo(m);
+      var grupo = (g.p || []).map(function (P) { return L.polygon(P, { color: "#3c78b4", weight: 2, fillColor: "#8cb4e6", fillOpacity: .4, interactive: false }).addTo(m); });
+      var lim = grupo.length ? L.featureGroup(grupo).getBounds() : null;
+      if (lim) m.fitBounds(lim, { padding: [16, 16], animate: false });
+      setTimeout(function () { m.invalidateSize(); if (lim) m.fitBounds(lim, { padding: [16, 16], animate: false }); }, 80);
+      el.onclick = function () { abrirMapaGps(o, p); };
+    }).catch(function () { el.textContent = "Não foi possível carregar o mapa (sem internet?)."; });
   }
 
   /* ---------- Rotas ---------- */
@@ -1314,7 +1343,9 @@
     else if (partes[0] === "bairro") telaBairro(partes[1]);
     else telaOperacao(partes[0], partes[1]);
     var opT = partes.length ? acharOp(partes[0]) : null;
-    document.title = opT ? opT.nome + (partes[1] ? " — Setor " + partes[1] : "") + " — Mapas do Planejamento" : "Mapas do Planejamento — Belém Limpa";
+    var TITULOS = { "visao-geral": "Áreas de Zeladoria Urbana", bairros: "Serviços por bairro", bairro: "Serviços por bairro", endereco: "Horário de coleta domiciliar" };
+    document.title = opT ? opT.nome + (partes[1] ? " — Setor " + partes[1] : "") + " — Planos de Trabalho"
+      : (TITULOS[partes[0]] ? TITULOS[partes[0]] + " — " : "") + "Planos de Trabalho — Belém Limpa";
     var y = posicoes[hashAtual] || 0;
     var col = document.querySelector(".col-lista .lista");
     if (col && rolagemLista[opAtual]) col.scrollTop = rolagemLista[opAtual];
@@ -1603,7 +1634,7 @@
       h += '<button class="chip-btn' + (on ? " on" : "") + '" id="btnHoje">' + svg("calendario", 18) + "Hoje (" + capital(dia) + ")</button>";
     }
     if (EXTRAS.setoresAqui && navigator.geolocation) {
-      h += '<button class="chip-btn' + (estado.aqui && estado.aqui.op === o.id ? " on" : "") + '" id="btnAqui">' + svg("gps", 18) + "Setores aqui</button>";
+      h += '<button class="chip-btn' + (estado.aqui && estado.aqui.op === o.id ? " on" : "") + '" id="btnAqui">' + svg("gps", 18) + "Usar minha localização</button>";
     }
     el.innerHTML = h;
     el.hidden = !h;
@@ -2044,12 +2075,12 @@
   // um painel com a lista das áreas, os setores da área escolhida e uma busca.
   var vg = { mapa: null, servico: "domiciliar", area: null, busca: "", limites: {}, areas: [], desenho: null };
   function telaVisaoGeral() {
-    titulo.textContent = "Visão geral";
+    titulo.textContent = "Áreas de Zeladoria Urbana";
     var ops = OPERACOES.filter(function (o) { return planos(o.id).length; });
     if (!acharOp(vg.servico) || !planos(vg.servico).length) vg.servico = ops[0].id;
     app.innerHTML =
       '<section class="vg">' +
-        '<div class="cab-op"><span class="ic">' + svg("mapa", 30) + '</span><div><h2>Visão geral</h2><p>As 10 áreas e os setores de cada serviço</p></div></div>' +
+        '<div class="cab-op"><span class="ic">' + svg("mapa", 30) + '</span><div><h2>Áreas de Zeladoria Urbana</h2><p>As 10 áreas e os setores de cada serviço</p></div></div>' +
         '<div class="extras">' + ops.map(function (o) {
           return '<button class="chip-btn' + (o.id === vg.servico ? " on" : "") + '" data-servico="' + o.id + '">' + svg(o.icone, 18) + o.nome + '</button>';
         }).join("") + '</div>' +
@@ -2552,7 +2583,7 @@
         if (o.id === "domiciliar" && B) {
           if (!itens.length) {
             var ar = areaColeta(B, pt.p);
-            if (ar && acharPlano(o.id, ar.st)) itens = [{ p: acharPlano(o.id, ar.st), d: 0, pelaArea: true }];
+            if (ar && planoColeta(B, ar.st)) itens = [{ p: planoColeta(B, ar.st), d: 0, pelaArea: true }];
           }
           itens.forEach(function (x) {                // a área do setor, para desenhar no mapa
             var c = B.coleta.filter(function (y) { return y[0] === x.p.h.SETOR; })[0];
@@ -2617,20 +2648,52 @@
   var cons = { mapa: null };
   // coleta domiciliar no ponto: o setor em cuja área (shape COLETA_BELEM) o ponto está; perto da divisa
   // (até 40 m de uma área) a área mais próxima; sem área, o setor cuja via passa ali (reserva)
-  function setorColeta(B, p) {
-    var dentro = null, perto = null;
+  // plano do setor da coleta domiciliar; os setores que só existem na base de áreas (ex.: 17.01 e 17.02,
+  // difícil acesso, fora do PDF) usam os dias, horário e turno gravados na base (shape COLETA_BELEM)
+  function planoColeta(B, st) {
+    var p = acharPlano("domiciliar", st);
+    if (p || !B) return p;
+    var c = B.coleta.filter(function (y) { return y[0] === st && y[2]; })[0];
+    if (!c) return null;
+    var i = c[2];
+    return { soArea: true, tipo: i.tipo || "", vias: [], h: { SETOR: st, "DIAS DE SERVIÇO": i.dias || "", "HORÁRIO": i.horario || "", TURNO: i.turno || "", "FREQUÊNCIA": i.frequencia || "" } };
+  }
+  // Setor da coleta domiciliar no ponto. As áreas de difícil acesso (17.01 e 17.02, fora do PDF) ficam por
+  // cima de setores normais: se a rua digitada está na lista de vias do setor normal (o caminhão passa nela),
+  // vale o setor normal; senão, o de difícil acesso. Sem a rua (toque no mapa / GPS): vale o setor normal
+  // quando o ponto fica a até 15 m de uma via desenhada dele.
+  function setorColeta(B, p, rua) {
+    var dentro = [], perto = null;
     B.coleta.forEach(function (c) {
-      if (dentro || !acharPlano("domiciliar", c[0])) return;
-      if (c[1].some(function (a) { return emPoligono(p[0], p[1], a); })) { dentro = c; return; }
+      var pl = planoColeta(B, c[0]);
+      if (!pl) return;
+      if (c[1].some(function (a) { return emPoligono(p[0], p[1], a); })) { dentro.push({ p: pl, aneis: c[1] }); return; }
       c[1].forEach(function (a) {
         for (var i = 1; i < a.length; i++) {
           var d = distSeg(p, a[i - 1], a[i]);
-          if (d <= 40 && (!perto || d < perto.d)) perto = { d: d, c: c };
+          if (d <= 40 && (!perto || d < perto.d)) perto = { d: d, x: { p: pl, aneis: c[1] } };
         }
       });
     });
-    var c = dentro || (perto && perto.c);
-    if (c) return Promise.resolve({ p: acharPlano("domiciliar", c[0]), aneis: c[1] });
+    var normais = dentro.filter(function (x) { return !x.p.soArea; }), dificeis = dentro.filter(function (x) { return x.p.soArea; });
+    if (dentro.length) {
+      if (!dificeis.length) return Promise.resolve(normais[0]);
+      if (!normais.length) return Promise.resolve(dificeis[0]);
+      if (rua) {
+        var nn = normais.filter(function (x) { return x.p.vias.some(function (v) { return mesmaVia(v[0], rua); }); })[0];
+        return Promise.resolve(nn || dificeis[0]);
+      }
+      return indiceSetores("domiciliar").then(function (grade) {
+        var mais = null;
+        vizinhos(grade, p).forEach(function (sg) {
+          var d = distSeg(p, sg.a, sg.b);
+          if (d <= 15 && (!mais || d < mais.d)) mais = { d: d, st: sg.st };
+        });
+        var nn = mais && normais.filter(function (x) { return x.p.h.SETOR === mais.st; })[0];
+        return nn || dificeis[0];
+      });
+    }
+    if (perto) return Promise.resolve(perto.x);
     return setoresNoPonto({ p: p, a: p, b: [p[0] + 1e-5, p[1]] }, null).then(function (gs) {
       var x = gs[0] && gs[0].itens[0];
       return x ? { p: x.p, aneis: null } : null;
@@ -2650,7 +2713,7 @@
       '<p class="data">Data: ' + agoraTexto() + '</p></div>';
     var m = /(\d{1,2})(?::(\d{2}))?/.exec(p.h["HORÁRIO"] || ""), ini = m ? ("0" + m[1]).slice(-2) + ":" + (m[2] || "00") : "";
     return '<div class="end-balao"><h4>Detalhes da consulta</h4>' +
-      '<p><b>Número do setor:</b> Setor ' + esc(p.h.SETOR) + '</p>' +
+      '<p><b>Número do setor:</b> Setor ' + esc(p.h.SETOR) + (p.tipo ? " (" + esc(p.tipo) + ")" : "") + '</p>' +
       '<p><b>Dias de coleta:</b> ' + esc(diasCurtos(p.h["DIAS DE SERVIÇO"])) + '</p>' +
       '<p><b>Turno de coleta:</b> ' + esc(capital(turno(p))) + (ini ? " (a partir de " + ini + ")" : "") + '</p>' +
       '<p class="data">Data: ' + agoraTexto() + '</p></div>';
@@ -2659,10 +2722,10 @@
     '<circle cx="20" cy="19" r="12" fill="#2f5e45"/><path d="M13 20l7-6 7 6M15.5 18.5v7h9v-7" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>';
 
   function telaEndereco() {
-    titulo.textContent = "Coleta no seu bairro";
+    titulo.textContent = "Horário de coleta domiciliar";
     app.innerHTML =
       '<section class="endereco">' +
-        '<h2 class="end-titulo">Coleta no seu bairro</h2>' +
+        '<h2 class="end-titulo">Encontre o horário de coleta domiciliar</h2>' +
         '<p class="end-sub">Digite o endereço completo e veja dia e horário da coleta</p>' +
         '<div class="end-card">' +
           '<form class="end-form" id="endForm" autocomplete="off">' +
@@ -2711,12 +2774,12 @@
     }).catch(function () { var av = document.getElementById("endAviso"); if (av) av.textContent = "Não foi possível carregar (sem internet?)."; });
 
     // o resultado: área do setor (COLETA_BELEM), marcador de casa e o balão "Detalhes da consulta"
-    function marcar(B, p, aviso, precisao) {
+    function marcar(B, p, aviso, precisao, rua) {
       var L = window.L, m = cons.mapa;
       sug.hidden = true;
       cons.camada.clearLayers();
       dica.textContent = aviso || "";
-      setorColeta(B, p).then(function (x) {
+      setorColeta(B, p, rua).then(function (x) {
         var grupo = [];
         if (x && x.aneis) grupo.push(L.polygon(x.aneis, { color: "#3f9b63", weight: 3, fillColor: "#7fd19b", fillOpacity: .32, interactive: false }).addTo(cons.camada));
         // círculo da margem de erro do GPS (onde a pessoa pode estar)
@@ -2874,7 +2937,7 @@
           aviso = "O número " + num + " não está no cadastro do IBGE; o ponto é o do número " + x[0] + ", o mais perto. Se não for ali, toque no local da casa.";
         }
       }
-      marcar(B, [x[1] / 1e5, x[2] / 1e5], semAviso ? "" : aviso);
+      marcar(B, [x[1] / 1e5, x[2] / 1e5], semAviso ? "" : aviso, 0, nomeComAcento(B, g.ruas[0]));
     }
     // endereço que não está na base do IBGE: shape de ruas da operação + CEP (como antes)
     function buscarMapa(B, e) {
@@ -2913,7 +2976,7 @@
       var dentroBairro = function (q) { return anelBairro.some(function (a) { return emPoligono(q[0], q[1], a); }); };
       var grupo = [];
       B.coleta.forEach(function (c) {
-        if (!acharPlano("domiciliar", c[0])) return;
+        if (!planoColeta(B, c[0])) return;
         // área que entra no bairro: algum ponto dela dentro do bairro, ou algum ponto do bairro dentro dela
         var toca = c[1].some(function (a) { return a.some(dentroBairro); }) ||
           anelBairro.some(function (ab) { return ab.some(function (q, i) { return i % 5 === 0 && c[1].some(function (a) { return emPoligono(q[0], q[1], a); }); }); });
@@ -2934,16 +2997,16 @@
       var meio = 0;
       d.forEach(function (v, i) { if (isFinite(v) && Math.abs(v - maxd / 2) < Math.abs(d[meio] - maxd / 2)) meio = i; });
       marcar(B, rede.nos[meio], num != null ? "Esta rua não tem os números no cadastro do IBGE; o ponto está no meio dela. Toque no mapa no local exato da casa."
-        : "Sem o número, o ponto fica no meio da rua. Digite o número ou toque no mapa no local exato da casa.");
+        : "Sem o número, o ponto fica no meio da rua. Digite o número ou toque no mapa no local exato da casa.", 0, rua && rua.nome);
     }
   }
 
   function telaBairros() {
-    titulo.textContent = "Bairros";
+    titulo.textContent = "Serviços por bairro";
     var idx = indiceBairros(), nomes = Object.keys(idx).sort(function (a, b) { return a.localeCompare(b, "pt-BR"); });
     app.innerHTML =
       '<section class="bairros">' +
-        '<div class="cab-op"><span class="ic">' + svg("local", 30) + '</span><div><h2>Consulta por bairro</h2><p>' + nomes.length + ' bairros</p></div></div>' +
+        '<div class="cab-op"><span class="ic">' + svg("local", 30) + '</span><div><h2>Serviços por bairro</h2><p>' + nomes.length + ' bairros</p></div></div>' +
         '<div class="busca-wrap">' + svg("lupa", 18) + '<input class="busca" id="buscaBairro" type="search" placeholder="Buscar bairro" autocomplete="off" value="' + esc(estado.buscaBairro || "") + '"></div>' +
         '<p class="dica">Toque no bairro para ver os setores de cada serviço que passam por ele.</p>' +
         '<div class="lista" id="listaBairros"></div>' +
@@ -3004,7 +3067,7 @@
   function baixarCaderno(tituloCad, grupos, arquivo, botao) {
     var txt = botao && botao.querySelector("span"), original = txt ? txt.textContent : "";
     var itens = [];
-    grupos.forEach(function (g) { g.planos.forEach(function (p) { itens.push({ o: g.o, p: p }); }); });
+    grupos.forEach(function (g) { g.planos.forEach(function (p) { if (p.img) itens.push({ o: g.o, p: p }); }); });
     ocupado(botao, true);
     carregarScript("vendor/jspdf.umd.min.js").then(function () { return carregarScript("vendor/jspdf.plugin.autotable.min.js"); }).then(function () {
       var doc = new window.jspdf.jsPDF({ orientation: "landscape", unit: "mm", format: "a4", compress: true });
@@ -3012,7 +3075,7 @@
       doc.setFont("helvetica", "bold"); doc.setFontSize(22); doc.setTextColor(27, 42, 58);
       doc.text("Caderno — " + tituloCad, 14, 22);
       doc.setFont("helvetica", "normal"); doc.setFontSize(11); doc.setTextColor(90, 100, 110);
-      doc.text("Mapas do Planejamento · " + itens.length + (itens.length === 1 ? " setor" : " setores"), 14, 30);
+      doc.text("Planos de Trabalho · " + itens.length + (itens.length === 1 ? " setor" : " setores"), 14, 30);
       doc.autoTable({ startY: 36, theme: "striped", styles: { fontSize: 9, cellPadding: 1.8 }, headStyles: { fillColor: [95, 158, 0] },
         head: [["Serviço", "Setor", "Frequência", "Dias / Semana", "Turno", "Horário"]],
         body: itens.map(function (x) {

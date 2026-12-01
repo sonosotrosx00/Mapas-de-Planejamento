@@ -13,7 +13,21 @@ O PDF do setor é montado no próprio aparelho (mapa + página com as vias).
 Requer: pip install pymupdf pillow
 """
 import hashlib, json, math, os, re, sys
-from corrigir_vias import corrigir_via, NOMES_ERRADOS_NA_ORIGEM
+from corrigir_vias import corrigir_via, corrigir_rotulo, NOMES_ERRADOS_NA_ORIGEM
+
+
+def _nomes_certos():
+    """Todos os nomes de via já corrigidos (site/dados.js): um pedaço de rótulo que aparece num nome certo
+    não é trocado (ex.: "Vicente" de "Passagem São Vicente")."""
+    try:
+        t = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "site", "dados.js"), encoding="utf-8").read()
+        D = json.loads(t[t.index("{"):t.rindex("}") + 1])
+        return sorted({c for op in D for p in D[op] for v in p["vias"] for c in v if isinstance(c, str) and c})
+    except Exception:
+        return []
+
+
+NOMES_CERTOS = _nomes_certos()
 import pymupdf as fitz
 from PIL import Image
 
@@ -204,8 +218,8 @@ def corrigir_rotulos(page, trocas):
     for b in page.get_text("rawdict")["blocks"]:
         for l in b.get("lines", []):
             texto = "".join(ch["c"] for s in l["spans"] for ch in s["chars"])
-            certo = trocas.get(texto.strip())
-            if not certo:
+            certo = corrigir_rotulo(texto, trocas)
+            if not certo or certo == texto.strip():
                 continue
             s0 = l["spans"][0]
             alvos.append((l, s0, certo))
@@ -236,7 +250,18 @@ def salvar_jpg(pix_img, caminho, largura=None, qualidade=85):
     if largura:
         alt = round(im.height * largura / im.width)
         im = im.resize((largura, alt), Image.LANCZOS)
-    im.save(caminho, "JPEG", quality=qualidade, optimize=True, progressive=True)
+    # grava num arquivo temporário e troca (o Windows às vezes trava o arquivo por um instante: tenta de novo)
+    import time
+    tmp = caminho + ".tmp"
+    for tentativa in range(10):
+        try:
+            im.save(tmp, "JPEG", quality=qualidade, optimize=True, progressive=True)
+            os.replace(tmp, caminho)
+            break
+        except OSError:
+            if tentativa == 9:
+                raise
+            time.sleep(1)
 
 
 # Limites dos bairros (IBGE, Censo 2022) — cache_cbl/bairros_belem.js, do mapadeplanejamento.vercel.app
@@ -370,6 +395,36 @@ if os.path.exists(_arq_v):
         if _r and _r[0]:
             VARR_PLANILHA[str(_r[0]).strip()] = dict(zip(_linhas[0], _r))
 
+def setores_so_area():
+    """Setores da coleta domiciliar que estão só no shape de áreas (COLETA_BELEM, levado para a base do QGIS)
+    e não no PDF — ex.: 17.01 e 17.02, de difícil acesso. Entram na lista com os dados do shape (dias, horário,
+    turno, frequência) e o desenho da área; não têm mapa do PDF nem lista de vias."""
+    try:
+        import gerar_busca
+        areas = gerar_busca.ler_areas_gpkg()
+    except Exception as e:
+        print("setores só com área: base do QGIS não lida:", e)
+        return []
+    out = []
+    for setor, aneis, info in areas:
+        if not info:
+            continue
+        g = {"linhas": [], "poligonos": [[[la, lo] for la, lo in a] for a in aneis]}
+        GEO.setdefault("domiciliar", {})[setor] = g
+        todos = [q for a in aneis for q in a]
+        c = [round(sum(q[0] for q in todos) / len(todos), 6), round(sum(q[1] for q in todos) / len(todos), 6)]
+        h = {"PLANO": "Difícil acesso", "SETOR": setor, "FREQUÊNCIA": (info.get("frequencia") or "").replace("DIARIA", "DIÁRIA"),
+             "DIAS DE SERVIÇO": info.get("dias") or "", "TURNO": (info.get("turno") or "").upper(), "HORÁRIO": info.get("horario") or ""}
+        plano = {"h": h, "bairros": bairros_pela_geometria(g), "vias": [], "soArea": True, "tipo": info.get("tipo") or "",
+                 "geo": {"c": c, "z": 16}}
+        an, _ = area_do_setor(g)
+        if an:
+            plano["an"] = an
+        out.append(plano)
+        print("domiciliar (só área)", setor, flush=True)
+    return out
+
+
 # geometria (centro/zoom para o My Maps), se já foi gerada pelo gerar_geo.py
 GEO = {}
 if os.path.exists(os.path.join(ROOT, "geo_setores.json")):
@@ -397,7 +452,7 @@ for op, fname, lig in OPS:
         prev = f"mapas/{op}/{slug}-p.jpg"
         if not ONLY_DATA:
             # nome de rua errado escrito no mapa do PDF: corrige o rótulo e refaz a imagem
-            trocou = corrigir_rotulos(p, NOMES_ERRADOS_NA_ORIGEM)
+            trocou = corrigir_rotulos(p, NOMES_CERTOS)
             precisa = REFAZER or trocou or not os.path.exists(os.path.join(OUT, img)) or not os.path.exists(os.path.join(OUT, prev))
             if precisa:
                 pix = p.get_pixmap(matrix=fitz.Matrix(4, 4))
@@ -436,6 +491,8 @@ for op, fname, lig in OPS:
         plans.append(plano)
         print(op, i, setor, len(vias), flush=True)
         i = j
+    if op == "domiciliar":
+        plans += setores_so_area()
     data[op] = plans
 
 # geometria de cada setor para o mapa interativo do site (carregada só quando usada)
@@ -443,7 +500,7 @@ if GEO:
     os.makedirs(os.path.join(OUT, "geo"), exist_ok=True)
     for op, setores in GEO.items():
         arr = lambda L: [[round(a, 5), round(b, 5)] for a, b in L]
-        out = {k: {"l": [arr(L) for L in v["linhas"]], "p": [arr(P) for P in v["poligonos"]], "n": v.get("nomes", []),
+        out = {k: {"l": [arr(L) for L in v.get("linhas", [])], "p": [arr(P) for P in v.get("poligonos", [])], "n": v.get("nomes", []),
                    # trecho de cada via da tabela (botão "Mapa"), feito pelo mapear_vias.py
                    "v": {i: [arr(L) for L in Ls] for i, Ls in (v.get("vias") or {}).items()},
                    # varrição: tipo de cada linha ('a' ambos os lados / 's' sarjeta), para as cores da legenda
@@ -465,6 +522,8 @@ if AREAS:
                     "p": [[[round(a, 5), round(b, 5)] for a, b in anel] for anel in aneis]} for n, aneis in AREAS],
                   f, separators=(",", ":"))
 
+from corrigir_vias import corrigir_dados
+print("nomes de vias unificados (acento/maiúscula):", corrigir_dados(data))
 with open(os.path.join(OUT, "dados.js"), "w", encoding="utf-8") as f:
     f.write("window.DADOS = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n")
 print("OK")

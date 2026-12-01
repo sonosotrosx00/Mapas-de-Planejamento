@@ -29,7 +29,7 @@ import pymupdf as fitz
 from PIL import Image
 from scipy.spatial import cKDTree
 
-from corrigir_vias import NOMES_ERRADOS_NA_ORIGEM
+from corrigir_vias import corrigir_nome_origem
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SITE = os.path.join(ROOT, "site")
@@ -97,7 +97,7 @@ def ler_shape_ruas():
         c = s[pos + 8:pos + 8 + ln * 2]
         pos += 8 + ln * 2
         nome = nomes_reg[k]; k += 1
-        nome = NOMES_ERRADOS_NA_ORIGEM.get(nome, nome)        # nome errado no shape (ver corrigir_vias.py)
+        nome = corrigir_nome_origem(nome)        # nome errado no shape (ver corrigir_vias.py)
         if struct.unpack("<i", c[:4])[0] == 0 or not nome:
             continue
         npart, npt = struct.unpack("<ii", c[36:44])
